@@ -332,7 +332,11 @@ class ObdEngine(
         if (p.id in disabledPids || p.id in quarantined) return null
         if (p.isStandard && supported.isNotEmpty() && p.stdPid !in supported) return null
         var failed = false
-        val v = try { fetch(p) } catch (e: IOException) { failed = true; lastRaw = e.message ?: "ошибка связи"; null }
+        var v = try { fetch(p) } catch (e: IOException) { failed = true; lastRaw = e.message ?: "ошибка связи"; null }
+        // Медленные датчики и блок АКПП иногда молчат: один быстрый повтор.
+        if (v == null && !failed && p.virtual == null && (p.slow || p.header != "7E0")) {
+            v = try { fetch(p) } catch (e: IOException) { failed = true; lastRaw = e.message ?: "ошибка связи"; null }
+        }
         if (failed) onFail() else onOk()
         val t = System.currentTimeMillis()
         if (v != null && p.virtual == null) {

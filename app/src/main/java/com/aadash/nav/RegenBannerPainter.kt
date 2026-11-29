@@ -13,12 +13,12 @@ import android.graphics.RectF
  * поэтому предпросмотр выглядит как тот же экран машины, уменьшенный целиком.
  */
 object RegenBannerPainter {
-    private const val BASE_HEIGHT_DP = 28f
+    private const val BASE_HEIGHT_DP = 38f
     private const val MARGIN_DP = 8f
-    private const val PADDING_DP = 9f
-    private const val RADIUS_DP = 8f
-    private const val BORDER_DP = 1.5f
-    private const val TEXT_DP = 13f
+    private const val PADDING_DP = 13f
+    private const val RADIUS_DP = 10f
+    private const val BORDER_DP = 2f
+    private const val TEXT_DP = 17f
 
     private fun scaleOf(banner: RegenBanner): Float =
         banner.scale.coerceIn(RegenBanner.MIN_SCALE, RegenBanner.MAX_SCALE)

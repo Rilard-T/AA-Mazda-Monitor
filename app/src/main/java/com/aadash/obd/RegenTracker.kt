@@ -52,6 +52,8 @@ class RegenTracker internal constructor(
     private val log = ArrayList<RegenEntry>().apply { addAll(parseLog(prefs.getString("rg_soot_log", "") ?: "")) }
 
     private var lastStatus: Int? = null          // статус прожига от блока (DID 0380): 0 нет, не 0 идёт (различие 1 и 2 не подтверждено)
+    private var showSince = 0L                    // с какого момента статус 1/2 держится непрерывно (для плашки)
+    private var showStatus = 0                    // статус для плашки: 1/2 только после выдержки STATUS_HOLD_MS
     private var activeSince: Long = 0L            // момент, когда прожиг стал активным
     private var statusSeenAt = 0L
     private var midSession = false         // подключились, когда прожиг уже шёл: запись не ведём, но флаг ставим по выдержке
@@ -114,6 +116,15 @@ class RegenTracker internal constructor(
             speed?.let { "%.0f".format(it) } ?: "—",
         )
         lastStatus = s
+        // Плашка: короткий всплеск статуса 2 прожигом не считаем — показываем 1/2 только после
+        // выдержки STATUS_HOLD_MS (по логу 0.9.5 статус 2 держался 40 секунд и гас).
+        if (s == 0) {
+            showSince = 0L
+            showStatus = 0
+        } else {
+            if (showSince == 0L) showSince = now
+            showStatus = if (now - showSince >= STATUS_HOLD_MS) s else 0
+        }
         if (!active) {
             if (s >= 1) {
                 // пороги скорости/EGT: если данные переданы и ниже порогов — не начинаем прожиг
@@ -279,6 +290,9 @@ class RegenTracker internal constructor(
     /** Статус прожига от блока: 0 — нет, 1/2 — идёт. Доступен, только если блок отвечал недавно. */
     @Synchronized fun regenStatus(): Int = lastStatus ?: 0
 
+    /** Статус для плашки: 1/2 — только после выдержки STATUS_HOLD_MS, иначе 0. */
+    @Synchronized fun heldStatus(): Int = if (statusAvailable(clock())) showStatus else 0
+
     @Synchronized fun regenStatusAvailable(): Boolean = statusAvailable(clock())
     /** Статус от блока (0/1/2), если он сейчас приходит, иначе null. */
     @Synchronized fun liveStatus(): Int? = if (statusAvailable(clock())) lastStatus else null
@@ -345,7 +359,7 @@ class RegenTracker internal constructor(
 
     companion object {
         private const val ENGINE_OFF_MS = 10_000L    // блок не отвечает или оборотов нет
-        private const val STATUS_HOLD_MS = 30_000L   // статус блока 1/2: держится столько, прежде чем ставить флаг прожига
+        private const val STATUS_HOLD_MS = 60_000L   // статус блока 1/2: держится столько, прежде чем считать прожигом
         private const val STATUS_END_HOLD_MS = 600_000L   // статус блока 0: прожиг закончился через 10 минут
         private const val MIN_REGEN_DURATION_MS = 120_000L  // первые 2 минуты статус 0 — ещё не конец прожига
         private const val MIN_SPEED_KMH = 30.0              // порог скорости для прожига

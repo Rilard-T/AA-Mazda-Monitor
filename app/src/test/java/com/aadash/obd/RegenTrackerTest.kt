@@ -108,14 +108,14 @@ class RegenTrackerTest {
     }
 
     @Test
-    fun statusMustHoldThirtySecondsBeforeFlag() {
-        // статус 1/2 короче 30 секунд — это ещё не прожиг: флаг не ставим и запись не создаём
+    fun statusMustHoldOneMinuteBeforeFlag() {
+        // статус 1/2 короче 60 секунд — это ещё не прожиг: флаг не ставим и запись не создаём
         var now = 1_000_000L
         val tracker = RegenTracker(FakePrefs(mapOf("rg_count" to 1))) { now }
         repeat(3) { tracker.onSoot(4.0) }
         tracker.onStatus(0)   // обычная связь без прожига: сессия уже идёт
         tracker.onStatus(2)
-        now += 29_000
+        now += 59_000
         tracker.onStatus(2)
         assertFalse(tracker.regenActive())
         assertEquals(0, tracker.history().size)
@@ -133,7 +133,7 @@ class RegenTrackerTest {
         repeat(3) { tracker.onSoot(6.0) }
         tracker.onStatus(2)
         assertFalse(tracker.regenActive())
-        now += 31_000
+        now += 61_000
         tracker.onStatus(2)
         assertTrue(tracker.regenActive())
         assertEquals(0, tracker.history().size)
@@ -147,7 +147,7 @@ class RegenTrackerTest {
         val tracker = RegenTracker(FakePrefs(mapOf("rg_count" to 1))) { now }
         tracker.onStatus(0)
         tracker.onStatus(2, egt = 600.0, speed = 90.0)
-        now += 31_000
+        now += 61_000
         tracker.onStatus(2, egt = 600.0, speed = 90.0)
         assertTrue(tracker.regenActive())
 
@@ -168,7 +168,7 @@ class RegenTrackerTest {
         val tracker = RegenTracker(FakePrefs(mapOf("rg_count" to 1))) { now }
         tracker.onStatus(0)
         tracker.onStatus(1, egt = 500.0, speed = 80.0)
-        now += 31_000
+        now += 61_000
         tracker.onStatus(1, egt = 500.0, speed = 80.0)
         assertTrue(tracker.regenActive())
 
@@ -187,7 +187,7 @@ class RegenTrackerTest {
         val tracker = RegenTracker(FakePrefs(mapOf("rg_count" to 1))) { now }
         tracker.onStatus(0)
         tracker.onStatus(2, egt = 500.0, speed = 80.0)
-        now += 31_000
+        now += 61_000
         tracker.onStatus(2, egt = 500.0, speed = 80.0)
         assertTrue(tracker.regenActive())
 

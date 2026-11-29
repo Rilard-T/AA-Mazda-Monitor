@@ -249,7 +249,7 @@ class NavRenderer(context: Context) : SurfaceCallback {
             if (idx <= 0 || layout.graphs.isEmpty()) {
                 val narrow = (tr - tl) < (tb - tt) * layout.narrowAspect
                 val form = layout.form(if (narrow) NavLayoutStore.NARROW else NavLayoutStore.WIDE)
-                val tau = if (ecoMode) 0.14f else 0.025f
+                val tau = if (ecoMode) 0.14f else 0.12f
                 val k = 1f - exp(-dt / tau)
                 for (item in form.items) {
                     if (item.kind == NavItem.GAUGE) {
@@ -292,7 +292,8 @@ class NavRenderer(context: Context) : SurfaceCallback {
             // и кнопки экранов, а не поверх приборов. Видна, пока блок сообщает статус 1 или 2;
             // сам статус дописывается в скобках. Включение, сдвиг и цвета — в редакторе раскладки.
             val banner = layout.regen
-            val status = if (regenTracker?.regenStatusAvailable() == true) regenTracker?.regenStatus() ?: 0 else 0
+            // Выдержка: короткий всплеск статуса 2 прожигом не считаем (см. RegenTracker.heldStatus).
+            val status = regenTracker?.heldStatus() ?: 0
             // Автоскрытие: после завершения прожига показываем «завершён» ещё 5 секунд.
             val now = System.currentTimeMillis()
             if (banner.enabled) {
