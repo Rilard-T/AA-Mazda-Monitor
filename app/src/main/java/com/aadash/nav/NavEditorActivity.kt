@@ -686,6 +686,12 @@ class NavEditorActivity : AppCompatActivity() {
             actions.add { chooseSensor() }
         }
         if (gauge) {
+            names.add(getString(R.string.nav_dial_style))
+            actions.add { chooseDialStyle() }
+            if (item.dialStyle == NavItem.DIAL_HALF_DUAL) {
+                names.add(getString(R.string.nav_item_sensor2))
+                actions.add { chooseSensor2() }
+            }
             names.add(getString(R.string.nav_item_size))
             actions.add { chooseCircleSize() }
             names.add(getString(R.string.nav_item_max))
@@ -946,27 +952,102 @@ class NavEditorActivity : AppCompatActivity() {
             .show()
     }
 
-    private fun addElement() {
+    private fun chooseDialStyle() {
+        val sel = editor.selectedItem() ?: return
+        if (sel.kind != NavItem.GAUGE) return
+        val styles = arrayOf(
+            NavItem.DIAL_FULL,
+            NavItem.DIAL_HALF_LEFT,
+            NavItem.DIAL_HALF_RIGHT,
+            NavItem.DIAL_HALF_DUAL
+        )
+        val labels = arrayOf(
+            getString(R.string.nav_dial_full),
+            getString(R.string.nav_dial_half_left),
+            getString(R.string.nav_dial_half_right),
+            getString(R.string.nav_dial_half_dual)
+        )
         AlertDialog.Builder(this)
-            .setTitle(getString(R.string.nav_add_current))
-            .setItems(arrayOf(getString(R.string.nav_kind_gauge), getString(R.string.nav_kind_info), getString(R.string.nav_kind_media))) { _, which ->
-                if (which == 2) createMediaItem() else pickSensorForNew(if (which == 0) NavItem.GAUGE else NavItem.INFO)
+            .setTitle(getString(R.string.nav_dial_style))
+            .setItems(labels) { _, which ->
+                val style = styles[which]
+                var updated = sel.copy(dialStyle = style)
+                if (style == NavItem.DIAL_HALF_DUAL && updated.pid2.isBlank()) {
+                    val defId = if (com.aadash.prefs.AppProfiles.isUniversal(this)) "42" else "ff9010"
+                    val pd2 = MazdaPids.byId(defId) ?: MazdaPids.all.first()
+                    updated = applySensor2(updated, pd2)
+                }
+                editor.replaceSelected(updated)
+                editor.invalidate()
+                updateInfo()
             }
             .setNegativeButton(getString(R.string.nav_cancel), null)
             .show()
     }
 
-    private fun pickSensorForNew(kind: String) {
+    private fun chooseSensor2() {
+        val sel = editor.selectedItem() ?: return
+        val pids = MazdaPids.all
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.nav_item_sensor2))
+            .setItems(sensorNames(pids)) { _, which ->
+                editor.replaceSelected(applySensor2(sel, pids[which]))
+                editor.invalidate()
+                updateInfo()
+            }
+            .setNegativeButton(getString(R.string.nav_cancel), null)
+            .show()
+    }
+
+    private fun applySensor2(old: NavItem, pd: PidDef): NavItem {
+        val rpm = pd.id.equals("0c", ignoreCase = true)
+        return old.copy(
+            pid2 = pd.id,
+            label2 = pd.short(this),
+            unit2 = if (rpm) "x1000" else unitOf(pd),
+            min2 = if (rpm) 0f else pd.min.toFloat(),
+            max2 = if (rpm) 8f else pd.max.toFloat(),
+            scale2 = if (rpm) 0.001 else 1.0,
+            red2 = if (rpm) 6f else 0f
+        )
+    }
+
+    private fun addElement() {
+        val labels = arrayOf(
+            getString(R.string.nav_kind_gauge),
+            getString(R.string.nav_dial_half_left),
+            getString(R.string.nav_dial_half_right),
+            getString(R.string.nav_dial_half_dual),
+            getString(R.string.nav_kind_info),
+            getString(R.string.nav_kind_media)
+        )
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.nav_add_current))
+            .setItems(labels) { _, which ->
+                when (which) {
+                    0 -> pickSensorForNew(NavItem.GAUGE, NavItem.DIAL_FULL)
+                    1 -> pickSensorForNew(NavItem.GAUGE, NavItem.DIAL_HALF_LEFT)
+                    2 -> pickSensorForNew(NavItem.GAUGE, NavItem.DIAL_HALF_RIGHT)
+                    3 -> pickSensorForNew(NavItem.GAUGE, NavItem.DIAL_HALF_DUAL)
+                    4 -> pickSensorForNew(NavItem.INFO, NavItem.DIAL_FULL)
+                    else -> createMediaItem()
+                }
+            }
+            .setNegativeButton(getString(R.string.nav_cancel), null)
+            .show()
+    }
+
+    private fun pickSensorForNew(kind: String, dialStyle: String = NavItem.DIAL_FULL) {
         val pids = MazdaPids.all
         AlertDialog.Builder(this)
             .setTitle(getString(R.string.nav_sensor))
-            .setItems(sensorNames(pids)) { _, which -> createItem(kind, pids[which]) }
+            .setItems(sensorNames(pids)) { _, which -> createItem(kind, pids[which], dialStyle) }
             .setNegativeButton(getString(R.string.nav_cancel), null)
             .show()
     }
 
     /** Новый элемент по центру текущей формы; его положение и размер потом меняются касанием. */
-    private fun createItem(kind: String, pd: PidDef) {
+    private fun createItem(kind: String, pd: PidDef, dialStyle: String = NavItem.DIAL_FULL) {
         val list = forms[formKey] ?: return
         val prefix = if (kind == NavItem.GAUGE) "g" else "i"
         var n = 0
@@ -975,15 +1056,23 @@ class NavEditorActivity : AppCompatActivity() {
         val label = pd.short(this)
         val unit = unitOf(pd)
         val base = if (kind == NavItem.GAUGE) {
-            NavItem(id, kind, pd.id, label, unit, 0f, 1f, 1.0, 0, 0.35f, 0.25f, 0.3f, 0.5f, 0.9f)
+            NavItem(id, kind, pd.id, label, unit, 0f, 1f, 1.0, 0, 0.35f, 0.25f, 0.3f, 0.5f, 0.9f, dialStyle = dialStyle)
         } else {
             NavItem(id, kind, pd.id, label, unit, 0f, 1f, 1.0, 0, 0.375f, 0.42f, 0.25f, 0.16f, 1f)
         }
-        val item = itemFromPid(base, pd)
+        var item = itemFromPid(base, pd)
+        if (kind == NavItem.GAUGE && dialStyle == NavItem.DIAL_HALF_DUAL) {
+            val defId = if (com.aadash.prefs.AppProfiles.isUniversal(this)) "42" else "ff9010"
+            val pd2 = MazdaPids.byId(defId) ?: MazdaPids.all.first()
+            item = applySensor2(item, pd2)
+        }
         list.add(item)
         editor.selectedId = item.id
         editor.invalidate()
         updateInfo()
+        if (kind == NavItem.GAUGE && dialStyle == NavItem.DIAL_HALF_DUAL) {
+            chooseSensor2()
+        }
     }
 
     /** Новый элемент-медиа (название играющего трека) по центру текущей формы. */

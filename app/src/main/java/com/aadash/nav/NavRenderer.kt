@@ -249,7 +249,7 @@ class NavRenderer(context: Context) : SurfaceCallback {
             if (idx <= 0 || layout.graphs.isEmpty()) {
                 val narrow = (tr - tl) < (tb - tt) * layout.narrowAspect
                 val form = layout.form(if (narrow) NavLayoutStore.NARROW else NavLayoutStore.WIDE)
-                val tau = if (ecoMode) 0.14f else 0.045f
+                val tau = if (ecoMode) 0.14f else 0.025f
                 val k = 1f - exp(-dt / tau)
                 for (item in form.items) {
                     if (item.kind == NavItem.GAUGE) {
@@ -258,7 +258,19 @@ class NavRenderer(context: Context) : SurfaceCallback {
                         gs.has = raw != null
                         val goal = if (raw != null) (raw * item.scale).toFloat() else item.min
                         gs.shown += (goal - gs.shown) * k
-                        painter.gauge(c, area, item, gs.shown, shownText(item, gs))
+                        if (item.dialStyle == NavItem.DIAL_HALF_DUAL && item.pid2.isNotBlank()) {
+                            val gs2 = states.getOrPut("${item.id}_2") { GaugeState(item.min2) }
+                            val raw2 = NavData.get(item.pid2)
+                            gs2.has = raw2 != null
+                            val goal2 = if (raw2 != null) (raw2 * item.scale2).toFloat() else item.min2
+                            gs2.shown += (goal2 - gs2.shown) * k
+                            painter.gauge(
+                                c, area, item, gs.shown, shownText(item.max, gs),
+                                gs2.shown, shownText(item.max2, gs2)
+                            )
+                        } else {
+                            painter.gauge(c, area, item, gs.shown, shownText(item.max, gs))
+                        }
                     } else if (item.kind == NavItem.MEDIA) {
                         painter.media(c, area, item, NavData.getText(item.pid) ?: "--")
                     } else {
@@ -341,13 +353,19 @@ class NavRenderer(context: Context) : SurfaceCallback {
         debugOverlay = layout.debug
     }
 
-    private fun shownText(item: NavItem, gs: GaugeState): String {
+    private fun shownText(max: Float, gs: GaugeState): String {
         if (!gs.has) return "--"
-        val tenths = item.max <= 10f
+        val tenths = max <= 10f
         val key = if (tenths) (gs.shown * 10f).roundToInt() else gs.shown.roundToInt()
         if (key != gs.textKey) {
             gs.textKey = key
-            gs.text = if (tenths) "${key / 10},${key % 10}" else key.toString()
+            gs.text = if (tenths) {
+                val sign = if (key < 0) "-" else ""
+                val a = kotlin.math.abs(key)
+                "$sign${a / 10},${a % 10}"
+            } else {
+                key.toString()
+            }
         }
         return gs.text
     }

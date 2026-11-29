@@ -159,4 +159,10 @@
     <string name="nav_preset_minimal">Minimal (speed + coolant + DPF)</string>
     <string name="nav_preset_applied">Template applied to current form</string>
     <string name="profile_universal_name">Universal OBD-II</string>
+    <string name="nav_dial_style">Dial style…</string>
+    <string name="nav_dial_full">Full circle</string>
+    <string name="nav_dial_half_left">Half scale (left)</string>
+    <string name="nav_dial_half_right">Half scale (right)</string>
+    <string name="nav_dial_half_dual">Dual half scale (2 sensors)</string>
+    <string name="nav_item_sensor2">Second sensor…</string>
 </resources>

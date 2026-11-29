@@ -55,10 +55,14 @@ class ObdEngine(
     }
 
     /** Минимальный интервал между опросами одного быстрого датчика (мс), из настроек. */
-    private fun fastMs(): Long = fastMsVal
+    private fun fastMs(): Long =
+        if (com.aadash.nav.NavData.ecoMode) fastMsVal.coerceAtLeast(200L) else fastMsVal.coerceAtMost(30L)
     /** Интервал для медленных датчиков (сажа, АКПП, прожиги), из настроек. */
-    private fun slowMs(): Long = slowMsVal
+    private fun slowMs(): Long =
+        if (com.aadash.nav.NavData.ecoMode) slowMsVal.coerceAtLeast(4000L) else slowMsVal
+    @Volatile var universal: Boolean = false
     private var bg: Thread? = null
+    private var probeThread: Thread? = null
     @Volatile private var closed = false
 
     /** Подряд идущие сбои связи; сервис переподключается, когда их набирается 5. */
@@ -121,14 +125,16 @@ class ObdEngine(
         // Результат прошлого опроса показываем сразу, затем обновляем его.
         PidProbe.load(prefs)
         PidProbe.begin()
-        Thread(::probePids, "obd-probe").apply { isDaemon = true; start() }
+        probeThread = Thread(::probePids, "obd-probe").apply { isDaemon = true; start() }
     }
 
+    @Synchronized
     fun close() {
         closed = true
         runCatching { prefs.unregisterOnSharedPreferenceChangeListener(prefListener) }
         tracker.onLinkClosed()
         bg?.interrupt()
+        probeThread?.interrupt()
         link.close()
     }
 
@@ -138,10 +144,12 @@ class ObdEngine(
             var n = 0
             while (!closed) {
                 // принудительное чтение (мимо кэша): температура и сажа каждые 5 с, счётчик и пробег каждые 10 с
-                readFresh("ff9006"); readFresh("ff9003")
+                if (!universal) {
+                    readFresh("ff9006"); readFresh("ff9003")
+                }
                 readFresh("0c")   // обороты: по ним (и по молчанию блока) журнал прожигов определяет, что двигатель выключен
-                if (n % 2 == 0) { readFresh("ff9001"); readFresh("ff9002") }
-                if (n % 6 == 0) { stateLog(); diagLog() }   // только журнал: сырые ответы блока на 01 78 / 7A / 8B / 73
+                if (!universal && n % 2 == 0) { readFresh("ff9001"); readFresh("ff9002") }
+                if (!universal && n % 6 == 0) { stateLog(); diagLog() }   // только журнал: сырые ответы блока на 01 78 / 7A / 8B / 73
                 n++
                 Thread.sleep(5_000)
             }
@@ -324,11 +332,7 @@ class ObdEngine(
         if (p.id in disabledPids || p.id in quarantined) return null
         if (p.isStandard && supported.isNotEmpty() && p.stdPid !in supported) return null
         var failed = false
-        var v = try { fetch(p) } catch (e: IOException) { failed = true; lastRaw = e.message ?: "ошибка связи"; null }
-        // Медленные датчики и блок АКПП иногда молчат: один быстрый повтор.
-        if (v == null && !failed && p.virtual == null && (p.slow || p.header != "7E0")) {
-            v = try { fetch(p) } catch (e: IOException) { failed = true; lastRaw = e.message ?: "ошибка связи"; null }
-        }
+        val v = try { fetch(p) } catch (e: IOException) { failed = true; lastRaw = e.message ?: "ошибка связи"; null }
         if (failed) onFail() else onOk()
         val t = System.currentTimeMillis()
         if (v != null && p.virtual == null) {

@@ -159,4 +159,10 @@
     <string name="nav_preset_minimal">Минимализм (скорость + ОЖ + DPF)</string>
     <string name="nav_preset_applied">Шаблон применён к текущей форме</string>
     <string name="profile_universal_name">Универсальный OBD-II</string>
+    <string name="nav_dial_style">Вид шкалы…</string>
+    <string name="nav_dial_full">Полная (круг)</string>
+    <string name="nav_dial_half_left">Половина шкалы (слева)</string>
+    <string name="nav_dial_half_right">Половина шкалы (справа)</string>
+    <string name="nav_dial_half_dual">Двойная полушкала (2 датчика)</string>
+    <string name="nav_item_sensor2">Второй датчик…</string>
 </resources>

@@ -24,13 +24,27 @@ data class NavItem(
     /** Начало красной зоны (отсечка) в единицах шкалы; 0 или вне диапазона — зоны нет. */
     val red: Float = 0f,
     /** Вид границы виджета в редакторе: circle (по умолчанию для GAUGE) / square / none. */
-    val border: String = ""
+    val border: String = "",
+    /** Стиль шкалы прибора: "" (полный круг), half_left, half_right, half_dual. */
+    val dialStyle: String = "",
+    /** Второй датчик для сдвоенного полукруглого прибора (half_dual). */
+    val pid2: String = "",
+    val label2: String = "",
+    val unit2: String = "",
+    val min2: Float = 0f,
+    val max2: Float = 100f,
+    val scale2: Double = 1.0,
+    val red2: Float = 0f
 ) {
     companion object {
         const val GAUGE = "gauge"
         const val INFO = "info"
         const val MEDIA = "media"
         const val GRAPH = "graph"
+        const val DIAL_FULL = ""
+        const val DIAL_HALF_LEFT = "half_left"
+        const val DIAL_HALF_RIGHT = "half_right"
+        const val DIAL_HALF_DUAL = "half_dual"
     }
 }
 
@@ -152,7 +166,12 @@ object NavLayoutStore {
         val slow = LinkedHashSet<String>()
         for (form in l.forms.values) {
             for (item in form.items) {
-                if (item.kind == NavItem.GAUGE) fast.add(item.pid)
+                if (item.kind == NavItem.GAUGE) {
+                    fast.add(item.pid)
+                    if (item.dialStyle == NavItem.DIAL_HALF_DUAL && item.pid2.isNotBlank()) {
+                        fast.add(item.pid2)
+                    }
+                }
             }
         }
         // графики тоже опрашиваем (slow)
@@ -252,6 +271,16 @@ object NavLayoutStore {
                 o.put("size", item.size.toDouble())
                 o.put("red", item.red.toDouble())
                 o.put("border", item.border)
+                if (item.dialStyle.isNotEmpty()) o.put("dialStyle", item.dialStyle)
+                if (item.pid2.isNotEmpty()) {
+                    o.put("pid2", item.pid2)
+                    o.put("label2", item.label2)
+                    o.put("unit2", item.unit2)
+                    o.put("min2", item.min2.toDouble())
+                    o.put("max2", item.max2.toDouble())
+                    o.put("scale2", item.scale2)
+                    o.put("red2", item.red2.toDouble())
+                }
                 arr.put(o)
             }
             forms.put(key, JSONObject().put("items", arr))
@@ -312,7 +341,15 @@ object NavLayoutStore {
                         h = o.getDouble("h").toFloat(),
                         size = o.optDouble("size", 0.9).toFloat(),
                         red = o.optDouble("red", 0.0).toFloat(),
-                        border = o.optString("border", "")
+                        border = o.optString("border", ""),
+                        dialStyle = o.optString("dialStyle", ""),
+                        pid2 = o.optString("pid2", ""),
+                        label2 = o.optString("label2", ""),
+                        unit2 = o.optString("unit2", ""),
+                        min2 = o.optDouble("min2", 0.0).toFloat(),
+                        max2 = o.optDouble("max2", 100.0).toFloat(),
+                        scale2 = o.optDouble("scale2", 1.0),
+                        red2 = o.optDouble("red2", 0.0).toFloat()
                     )
                     var fixed = if (item.pid.equals("0c", true) && item.max == 6f && item.red <= item.min) item.copy(max = 8f) else item
                     if (fixed.pid.equals("0c", true) && fixed.red <= fixed.min) fixed = fixed.copy(red = 6f)

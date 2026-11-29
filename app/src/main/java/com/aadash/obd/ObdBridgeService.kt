@@ -284,7 +284,9 @@ class ObdBridgeService : Service() {
                     throw java.io.IOException(t.hint + " " + ex.message)
                 }
                 post(getString(R.string.obd_status_initializing))
-                val e = ObdEngine(t.link, prefs, applicationContext)
+                val e = ObdEngine(t.link, prefs, applicationContext).also {
+                    it.universal = com.aadash.prefs.AppProfiles.isUniversal(applicationContext)
+                }
                 e.init()
                 engine = e
                 failures = 0

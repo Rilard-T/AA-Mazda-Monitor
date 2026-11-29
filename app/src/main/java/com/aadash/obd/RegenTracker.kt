@@ -350,8 +350,8 @@ class RegenTracker internal constructor(
         private const val MIN_REGEN_DURATION_MS = 120_000L  // первые 2 минуты статус 0 — ещё не конец прожига
         private const val MIN_SPEED_KMH = 30.0              // порог скорости для прожига
         private const val MIN_EGT_C = 300.0                 // порог EGT для прожига
-        @Volatile private var inst: RegenTracker? = null
+        private val instances = java.util.concurrent.ConcurrentHashMap<SharedPreferences, RegenTracker>()
         fun get(prefs: SharedPreferences): RegenTracker =
-            inst ?: synchronized(this) { inst ?: RegenTracker(prefs).also { inst = it } }
+            instances.getOrPut(prefs) { RegenTracker(prefs) }
     }
 }

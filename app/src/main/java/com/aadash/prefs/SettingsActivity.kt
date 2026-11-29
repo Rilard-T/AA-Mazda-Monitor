@@ -157,8 +157,40 @@ class SettingsActivity : AppCompatActivity(),
             .show()
     }
 
-    /** Установка выбранного APK с источником com.android.vending (с приоритетом штатного Google/AOSP PackageInstaller). */
+    /** Установка выбранного APK с источником com.android.vending (сначала через Shizuku, иначе системный установщик). */
     private fun installPlaySourceUri(uri: Uri) {
+        if (ShizukuInstaller.isAvailable()) {
+            if (ShizukuInstaller.hasPermission()) {
+                installViaShizuku(uri)
+                return
+            }
+            ShizukuInstaller.requestPermission(SHIZUKU_REQ_CODE) { granted ->
+                runOnUiThread {
+                    if (granted) installViaShizuku(uri)
+                    else launchSystemPlaySourceInstaller(uri)
+                }
+            }
+            return
+        }
+        launchSystemPlaySourceInstaller(uri)
+    }
+
+    private fun installViaShizuku(uri: Uri) {
+        Toast.makeText(applicationContext, R.string.installing_shizuku, Toast.LENGTH_SHORT).show()
+        ShizukuInstaller.install(applicationContext, uri) { ok, detail ->
+            runOnUiThread {
+                if (ok) {
+                    Toast.makeText(applicationContext, R.string.shizuku_install_ok, Toast.LENGTH_SHORT).show()
+                } else {
+                    Timber.w("Shizuku install failed (%s), falling back to system installer", detail)
+                    Toast.makeText(applicationContext, R.string.shizuku_install_failed, Toast.LENGTH_LONG).show()
+                    launchSystemPlaySourceInstaller(uri)
+                }
+            }
+        }
+    }
+
+    private fun launchSystemPlaySourceInstaller(uri: Uri) {
         val useActivity = !isFinishing && !isDestroyed
         fun buildIntent(pkg: String?): Intent {
             val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
@@ -391,7 +423,7 @@ class SettingsActivity : AppCompatActivity(),
                 val backup = BackupCodec.decode(text) ?: return@runCatching null
                 val prefs = UserPreference.parseFrom(backup.settings)
                 userDataStore(applicationContext).updateData { prefs }
-                RegenTracker.get(
+                val imported = RegenTracker.get(
                     getSharedPreferences(AppProfiles.obdPrefsName(applicationContext), MODE_PRIVATE)
                 ).importText(backup.regenLog)
                 backup.navLayout.takeIf { it.isNotBlank() }?.let { layout ->
@@ -399,6 +431,7 @@ class SettingsActivity : AppCompatActivity(),
                         com.aadash.nav.NavLayoutStore.save(applicationContext, parsed)
                     }
                 }
+                imported
             }.getOrNull()
             runOnUiThread {
                 val msg = if (count == null) {
@@ -870,6 +903,7 @@ class SettingsActivity : AppCompatActivity(),
 
     companion object {
         private const val REQUEST_PERMISSIONS = 0
+        private const val SHIZUKU_REQ_CODE = 9104
         private const val PERMISSION_CAR_VENDOR_EXTENSION =
             "com.google.android.gms.permission.CAR_VENDOR_EXTENSION"
         private const val OBD_PREFS = "obd_bridge"

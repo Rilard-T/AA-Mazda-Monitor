@@ -68,14 +68,19 @@ class NavPainter {
         if (v == null) return "--"
         if (decimals == 0) return v.roundToInt().toString()
         val k = (v * 100.0).roundToInt()
-        return "${k / 100},${(k % 100).toString().padStart(2, '0')}"
+        val sign = if (k < 0) "-" else ""
+        val a = kotlin.math.abs(k)
+        return "$sign${a / 100},${(a % 100).toString().padStart(2, '0')}"
     }
 
     /** Текст показания прибора: до 10 - с десятыми, иначе целое. */
     fun gaugeText(shown: Float, max: Float): String {
         val tenths = max <= 10f
         val key = if (tenths) (shown * 10f).roundToInt() else shown.roundToInt()
-        return if (tenths) "${key / 10},${key % 10}" else key.toString()
+        if (!tenths) return key.toString()
+        val sign = if (key < 0) "-" else ""
+        val a = kotlin.math.abs(key)
+        return "$sign${a / 10},${a % 10}"
     }
 
     /** Текстовое значение: подпись сверху, готовый текст (число и единица) снизу, в своей ячейке. */
@@ -116,12 +121,22 @@ class NavPainter {
     }
 
     /** Прибор: круг (квадрат картинки темы) вписан в свою ячейку, размер задаёт item.size. */
-    fun gauge(c: Canvas, area: RectF, item: NavItem, shown: Float, valueText: String) {
+    fun gauge(
+        c: Canvas, area: RectF, item: NavItem, shown: Float, valueText: String,
+        shown2: Float = 0f, valueText2: String = ""
+    ) {
         val cx = area.left + (item.x + item.w / 2f) * area.width()
         val cy = area.top + (item.y + item.h / 2f) * area.height()
         val maxR = minOf(cx - area.left, area.right - cx, cy - area.top, area.bottom - cy).coerceAtLeast(0f)
         val r = min(min(item.w * area.width(), item.h * area.height()) / 2f * item.size, maxR)
         if (r <= 1f) return
+        if (item.dialStyle == NavItem.DIAL_HALF_LEFT ||
+            item.dialStyle == NavItem.DIAL_HALF_RIGHT ||
+            item.dialStyle == NavItem.DIAL_HALF_DUAL
+        ) {
+            halfGauge(c, cx, cy, r, item, shown, shown2)
+            return
+        }
         val frac = ((shown - item.min) / (item.max - item.min)).coerceIn(0f, 1f)
         val redFrac = if (item.red > item.min && item.red < item.max)
             (item.red - item.min) / (item.max - item.min) else -1f
@@ -135,6 +150,145 @@ class NavPainter {
         }
         val warn = item.red > item.min && shown >= item.red
         gaugeTexts(c, cx, cy, r, item, valueText, warn)
+    }
+
+    /** Полукруглые шкалы: одиночная (левый/правый полукруг) и сдвоенная (две половины в одном круге). */
+    private fun halfGauge(
+        c: Canvas, cx: Float, cy: Float, r: Float, item: NavItem,
+        shown: Float, shown2: Float
+    ) {
+        val th = theme
+        if (item.dialStyle != NavItem.DIAL_HALF_LEFT && item.dialStyle != NavItem.DIAL_HALF_RIGHT) {
+            val dial = th?.dialEmpty ?: th?.dialTicks
+            if (dial != null) {
+                dial.setBounds((cx - r).toInt(), (cy - r).toInt(), (cx + r).toInt(), (cy + r).toInt())
+                dial.draw(c)
+            } else {
+                fill.color = Color.rgb(18, 26, 54)
+                c.drawCircle(cx, cy, r, fill)
+                stroke.color = Color.rgb(55, 68, 105)
+                stroke.strokeWidth = max(1.5f, r * 0.025f)
+                c.drawCircle(cx, cy, r - stroke.strokeWidth * 0.5f, stroke)
+            }
+        }
+
+        val needleColor = if (th != null && Color.alpha(th.indicatorColor) >= 128) {
+            th.indicatorColor
+        } else {
+            Color.WHITE
+        }
+
+        val frac1 = if (item.max > item.min) ((shown - item.min) / (item.max - item.min)).coerceIn(0f, 1f) else 0f
+        val redFrac1 = if (item.red > item.min && item.red < item.max) (item.red - item.min) / (item.max - item.min) else -1f
+        val warn1 = item.red > item.min && shown >= item.red
+
+        when (item.dialStyle) {
+            NavItem.DIAL_HALF_LEFT -> {
+                drawHalfArc(c, cx, cy, cx - r * 0.18f, cy, r, 115f, 130f, frac1, redFrac1, needleColor, item.min, item.max, ticksOn)
+                drawHalfTitle(c, cx - r * 0.24f, cy + r * 0.28f, r * 0.34f, r, item.label, warn1)
+            }
+            NavItem.DIAL_HALF_RIGHT -> {
+                drawHalfArc(c, cx, cy, cx + r * 0.18f, cy, r, 65f, -130f, frac1, redFrac1, needleColor, item.min, item.max, ticksOn)
+                drawHalfTitle(c, cx + r * 0.24f, cy + r * 0.28f, r * 0.34f, r, item.label, warn1)
+            }
+            else -> {
+                drawHalfArc(c, cx, cy, cx - r * 0.22f, cy, r, 115f, 130f, frac1, redFrac1, needleColor, item.min, item.max, ticksOn)
+                drawHalfTitle(c, cx - r * 0.24f, cy - r * 0.24f, r * 0.34f, r, item.label, warn1)
+
+                val max2 = if (item.max2 > item.min2) item.max2 else item.min2 + 100f
+                val frac2 = ((shown2 - item.min2) / (max2 - item.min2)).coerceIn(0f, 1f)
+                val redFrac2 = if (item.red2 > item.min2 && item.red2 < max2) (item.red2 - item.min2) / (max2 - item.min2) else -1f
+                val warn2 = item.red2 > item.min2 && shown2 >= item.red2
+                drawHalfArc(c, cx, cy, cx + r * 0.22f, cy, r, 65f, -130f, frac2, redFrac2, needleColor, item.min2, max2, ticksOn)
+                drawHalfTitle(c, cx + r * 0.24f, cy - r * 0.24f, r * 0.34f, r, item.label2, warn2)
+            }
+        }
+    }
+
+    private fun drawHalfArc(
+        c: Canvas, cx: Float, cy: Float, pivotX: Float, pivotY: Float, r: Float,
+        startDeg: Float, sweepDeg: Float, frac: Float, redFrac: Float, needleColor: Int,
+        minVal: Float, maxVal: Float, showLabels: Boolean
+    ) {
+        val ring = r * 0.84f
+        rectF.set(cx - ring, cy - ring, cx + ring, cy + ring)
+        stroke.strokeCap = Paint.Cap.BUTT
+        stroke.strokeWidth = max(1.5f, r * 0.03f)
+        stroke.color = Color.argb(90, 180, 195, 225)
+        c.drawArc(rectF, startDeg, sweepDeg, false, stroke)
+
+        if (redFrac > 0f && redFrac < 1f) {
+            val redStart = startDeg + sweepDeg * redFrac
+            val redSweep = sweepDeg * (1f - redFrac)
+            stroke.strokeWidth = max(2f, r * 0.05f)
+            stroke.color = Color.rgb(235, 70, 55)
+            c.drawArc(rectF, redStart, redSweep, false, stroke)
+        }
+
+        val steps = 8
+        for (i in 0..steps) {
+            val major = (i % 2 == 0)
+            val a = (startDeg + sweepDeg * i / steps) * PI / 180.0
+            val ca = cos(a).toFloat()
+            val sa = sin(a).toFloat()
+            val inner = if (major) r * 0.72f else r * 0.77f
+            stroke.color = if (redFrac > 0f && i.toFloat() / steps >= redFrac) Color.rgb(235, 70, 55) else Color.WHITE
+            stroke.strokeWidth = if (major) max(1.5f, r * 0.032f) else max(1f, r * 0.018f)
+            c.drawLine(cx + inner * ca, cy + inner * sa, cx + r * 0.84f * ca, cy + r * 0.84f * sa, stroke)
+        }
+
+        if (showLabels && maxVal > minVal) {
+            val labelR = r * 0.59f
+            text.color = Color.WHITE
+            text.textSize = max(7.5f * pxScale, r * 0.075f) * textScale
+            val stepVal = (maxVal - minVal) / 4f
+            val intLabels = abs(stepVal - stepVal.roundToInt()) < 1e-3f && abs(minVal - minVal.roundToInt()) < 1e-3f
+            for (j in 0..4) {
+                val i = j * 2
+                val a = (startDeg + sweepDeg * i / steps) * PI / 180.0
+                val lx = cx + labelR * cos(a).toFloat()
+                val ly = cy + labelR * sin(a).toFloat()
+                val v = minVal + stepVal * j
+                val s = if (intLabels) v.roundToInt().toString() else "%.1f".format(Locale.US, v).replace('.', ',')
+                c.drawText(s, lx, ly + text.textSize * 0.35f, text)
+            }
+        }
+
+        val na = (startDeg + sweepDeg * frac) * PI / 180.0
+        val tipR = r * 0.61f
+        val tx = cx + tipR * cos(na).toFloat()
+        val ty = cy + tipR * sin(na).toFloat()
+        stroke.color = needleColor
+        stroke.strokeWidth = max(2f, r * 0.035f)
+        stroke.strokeCap = Paint.Cap.ROUND
+        c.drawLine(pivotX, pivotY, tx, ty, stroke)
+        stroke.strokeCap = Paint.Cap.BUTT
+        fill.color = needleColor
+        c.drawCircle(pivotX, pivotY, max(2.5f, r * 0.045f), fill)
+    }
+
+    /** Короткая подпись на полушкале с автоподбором размера под ширину [maxW] без наезда на цифры. */
+    private fun drawHalfTitle(
+        c: Canvas, x: Float, y: Float, maxW: Float, r: Float,
+        label: String, warn: Boolean
+    ) {
+        if (label.isBlank()) return
+        text.color = if (warn) Color.rgb(255, 95, 80) else Color.rgb(185, 200, 230)
+        var sz = max(7.5f * pxScale, r * 0.10f) * textScale
+        text.textSize = sz
+        val w = text.measureText(label)
+        if (w > maxW && w > 0f) {
+            sz = max(6.5f * pxScale, sz * (maxW / w))
+            text.textSize = sz
+        }
+        var out = label
+        if (text.measureText(out) > maxW && out.length > 4) {
+            while (out.length > 3 && text.measureText("$out…") > maxW) {
+                out = out.dropLast(1)
+            }
+            out = "$out…"
+        }
+        c.drawText(out, x, y, text)
     }
 
     /** Плоский вид (без темы): тёмный круг, дуга, деления и стрелка. */

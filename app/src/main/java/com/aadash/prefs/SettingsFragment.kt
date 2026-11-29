@@ -31,7 +31,7 @@ class SettingsFragment : PreferenceFragmentCompat() {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                             putExtra(
                                 Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
-                                NotiService::class.java.canonicalName
+                                android.content.ComponentName(requireContext(), NotiService::class.java).flattenToString()
                             )
                         }
                     }

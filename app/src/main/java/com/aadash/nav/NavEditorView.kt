@@ -159,6 +159,23 @@ class NavEditorView(context: Context) : View(context) {
     private fun bannerLabel(): String =
         context.getString(com.aadash.stats.R.string.regen_banner_text) + " (2)"
 
+    private fun drawItemCircleBorder(canvas: Canvas, rect: RectF, item: NavItem) {
+        val r = min(rect.width(), rect.height()) / 2f
+        val cx = rect.centerX()
+        val cy = rect.centerY()
+        when (item.dialStyle) {
+            NavItem.DIAL_HALF_LEFT -> {
+                bannerRect.set(cx - r, cy - r, cx + r, cy + r)
+                canvas.drawArc(bannerRect, 90f, 180f, false, linePaint)
+            }
+            NavItem.DIAL_HALF_RIGHT -> {
+                bannerRect.set(cx - r, cy - r, cx + r, cy + r)
+                canvas.drawArc(bannerRect, -90f, 180f, false, linePaint)
+            }
+            else -> canvas.drawCircle(cx, cy, r, linePaint)
+        }
+    }
+
     private fun itemRect(item: NavItem, out: RectF) {
         out.set(
             area.left + item.x * area.width(),
@@ -202,7 +219,11 @@ class NavEditorView(context: Context) : View(context) {
         for (item in items) {
             if (item.kind == NavItem.GAUGE) {
                 val shown = item.min + (item.max - item.min) * 0.45f
-                painter.gauge(canvas, area, item, shown, painter.gaugeText(shown, item.max))
+                val shown2 = item.min2 + (item.max2 - item.min2) * 0.60f
+                painter.gauge(
+                    canvas, area, item, shown, painter.gaugeText(shown, item.max),
+                    shown2, painter.gaugeText(shown2, item.max2)
+                )
             } else if (item.kind == NavItem.MEDIA) {
                 painter.media(canvas, area, item, "Artist — Title")
             } else {
@@ -214,10 +235,7 @@ class NavEditorView(context: Context) : View(context) {
             linePaint.color = Color.argb(80, 170, 185, 220)
             linePaint.strokeWidth = 1.5f * density
             when (border) {
-                "circle" -> {
-                    val r = min(tmp.width(), tmp.height()) / 2f
-                    canvas.drawCircle(tmp.centerX(), tmp.centerY(), r, linePaint)
-                }
+                "circle" -> drawItemCircleBorder(canvas, tmp, item)
                 "none" -> {}
                 else -> canvas.drawRect(tmp, linePaint)
             }
@@ -235,8 +253,7 @@ class NavEditorView(context: Context) : View(context) {
             itemRect(sel, tmp)
             val border = sel.border.ifEmpty { if (sel.kind == NavItem.GAUGE) "circle" else "square" }
             if (border == "circle") {
-                val r = min(tmp.width(), tmp.height()) / 2f
-                canvas.drawCircle(tmp.centerX(), tmp.centerY(), r, linePaint)
+                drawItemCircleBorder(canvas, tmp, sel)
             } else if (border != "none") {
                 canvas.drawRect(tmp, linePaint)
             }

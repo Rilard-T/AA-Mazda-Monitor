@@ -34,6 +34,20 @@ class BackupCodecTest {
     }
 
     @Test
+    fun roundTripKeepsHalfGaugeLayoutUtf8() {
+        val settings = byteArrayOf(7, 8, 9)
+        val regen = "L;2;1.0;;1\n"
+        val layout = """{"v":2,"forms":{"f1":{"items":[{"id":"g0","kind":"gauge","pid":"05","label":"ОЖ","dialStyle":"half_dual","pid2":"ff9010","label2":"Уровень топлива"}]}}}"""
+
+        val text = BackupCodec.encode(settings, regen, layout)
+        val back = BackupCodec.decode(text)!!
+
+        assertTrue(settings.contentEquals(back.settings))
+        assertEquals(regen, back.regenLog)
+        assertEquals(layout, back.navLayout)
+    }
+
+    @Test
     fun emptyJournalRoundTrips() {
         val back = BackupCodec.decode(BackupCodec.encode(byteArrayOf(1), ""))!!
         assertEquals("", back.regenLog)

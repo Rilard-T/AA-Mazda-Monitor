@@ -113,13 +113,22 @@ class NavSession : Session() {
         registerMediaSessions()
     }
 
+    private var sessionsListener: MediaSessionManager.OnActiveSessionsChangedListener? = null
+    private var mediaManager: MediaSessionManager? = null
+
     private fun registerMediaSessions() {
         val mm = ContextCompat.getSystemService(carContext, MediaSessionManager::class.java) ?: return
         val component = ComponentName(carContext, NotiService::class.java)
+        sessionsListener?.let { prev ->
+            try { mediaManager?.removeOnActiveSessionsChangedListener(prev) } catch (_: Exception) {}
+        }
+        val listener = MediaSessionManager.OnActiveSessionsChangedListener { controllers ->
+            updateMediaSessions(controllers ?: emptyList())
+        }
         try {
-            mm.addOnActiveSessionsChangedListener({ controllers ->
-                updateMediaSessions(controllers ?: emptyList())
-            }, component)
+            mm.addOnActiveSessionsChangedListener(listener, component)
+            mediaManager = mm
+            sessionsListener = listener
             val sessions = mm.getActiveSessions(component)
             Timber.i("Media: active sessions = %d: %s", sessions.size, sessions.map { it.packageName + " / " + it.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE) }.joinToString())
             updateMediaSessions(sessions)
@@ -173,6 +182,11 @@ class NavSession : Session() {
     private fun stopMediaTracking() {
         mediaJob?.cancel()
         mediaJob = null
+        sessionsListener?.let { listener ->
+            try { mediaManager?.removeOnActiveSessionsChangedListener(listener) } catch (_: Exception) {}
+        }
+        sessionsListener = null
+        mediaManager = null
         mediaRegistrations.values.toList().forEach { it() }
         mediaRegistrations.clear()
         NavData.setText("media_title", null)

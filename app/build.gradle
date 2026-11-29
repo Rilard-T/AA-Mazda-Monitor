@@ -195,6 +195,9 @@ dependencies {
     implementation 'androidx.compose.runtime:runtime-livedata'
 
     implementation "org.burnoutcrew.composereorderable:reorderable:0.9.6"
+
+    implementation 'dev.rikka.shizuku:api:13.1.5'
+    implementation 'dev.rikka.shizuku:provider:13.1.5'
 }
 
 protobuf {
