@@ -104,6 +104,9 @@
     <string name="backup_imported">Резервная копия восстановлена: записей %1$d</string>
     <string name="backup_invalid">Это не файл резервной копии</string>
     <string name="update_corrupt">Скачанный файл повреждён. Попробуйте ещё раз.</string>
+    <string name="installing_shizuku">Установка через Shizuku (Play-источник)…</string>
+    <string name="shizuku_install_ok">Установлено через Shizuku (Play-источник)</string>
+    <string name="shizuku_install_failed">Ошибка Shizuku, открываю системный установщик</string>
     <string name="whole_numbers">Целые значения</string>
     <string name="whole_numbers_desc">Отображать целые значения</string>
     <string name="gauge_settings">Настройки приборов</string>

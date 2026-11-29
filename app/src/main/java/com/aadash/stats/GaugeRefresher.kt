@@ -31,13 +31,14 @@ class GaugeRefresher {
     private var lastService: ObdServiceClient? = null
 
     companion object {
-        const val FAST_REFRESH_INTERVAL = 100L
+        const val FAST_REFRESH_INTERVAL = 50L
         const val ECO_REFRESH_INTERVAL = 300L
         const val REFRESH_INTERVAL = 300L
         @Volatile var currentRefreshIntervalMs: Long = FAST_REFRESH_INTERVAL
     }
 
     fun setEcoMode(enabled: Boolean) {
+        com.aadash.obd.ObdEngine.ecoMode = enabled
         val next = if (enabled) ECO_REFRESH_INTERVAL else FAST_REFRESH_INTERVAL
         if (currentRefreshIntervalMs == next) return
         currentRefreshIntervalMs = next
@@ -108,14 +109,13 @@ class GaugeRefresher {
             items.forEachIndexed { index, (pos, pid) ->
                 val torqueData = data[pos] ?: return@forEachIndexed
                 val value = values.getOrNull(index) ?: return@forEachIndexed
+                if (value.isNaN()) return@forEachIndexed
                 torqueData.lastData = value
                 Timber.d("Got valid $value from OBD for ${torqueData.display.label}")
-                if (value != 0.0 || torqueData.hasReceivedNonZero) {
-                    torqueData.hasReceivedNonZero = true
-                    anyValue = true
-                    handler.post {
-                        torqueData.sendNotifyUpdate()
-                    }
+                torqueData.hasReceivedNonZero = true
+                anyValue = true
+                handler.post {
+                    torqueData.sendNotifyUpdate()
                 }
             }
             if (anyValue) conWatcher.value = ConnectStatus.CONNECTED
@@ -126,6 +126,7 @@ class GaugeRefresher {
         Timber.i("Telling gauge refreshers to stop")
         batchTimer?.cancel(true)
         batchTimer = null
+        handler.removeCallbacksAndMessages(null)
         for (td in data.values) {
             td.stopRefreshing()
         }

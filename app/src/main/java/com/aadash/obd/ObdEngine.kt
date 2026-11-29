@@ -55,10 +55,13 @@ class ObdEngine(
     }
 
     /** Минимальный интервал между опросами одного быстрого датчика (мс), из настроек. */
-    private fun fastMs(): Long = fastMsVal
+    private fun fastMs(): Long =
+        if (ecoMode) fastMsVal.coerceAtLeast(250L) else fastMsVal.coerceAtMost(50L)
     /** Интервал для медленных датчиков (сажа, АКПП, прожиги), из настроек. */
-    private fun slowMs(): Long = slowMsVal
+    private fun slowMs(): Long =
+        if (ecoMode) slowMsVal.coerceAtLeast(4000L) else slowMsVal
     private var bg: Thread? = null
+    private var probeThread: Thread? = null
     @Volatile private var closed = false
 
     /** Подряд идущие сбои связи; сервис переподключается, когда их набирается 5. */
@@ -121,14 +124,16 @@ class ObdEngine(
         // Результат прошлого опроса показываем сразу, затем обновляем его.
         PidProbe.load(prefs)
         PidProbe.begin()
-        Thread(::probePids, "obd-probe").apply { isDaemon = true; start() }
+        probeThread = Thread(::probePids, "obd-probe").apply { isDaemon = true; start() }
     }
 
+    @Synchronized
     fun close() {
         closed = true
         runCatching { prefs.unregisterOnSharedPreferenceChangeListener(prefListener) }
         tracker.onLinkClosed()
         bg?.interrupt()
+        probeThread?.interrupt()
         link.close()
     }
 
@@ -324,11 +329,7 @@ class ObdEngine(
         if (p.id in disabledPids || p.id in quarantined) return null
         if (p.isStandard && supported.isNotEmpty() && p.stdPid !in supported) return null
         var failed = false
-        var v = try { fetch(p) } catch (e: IOException) { failed = true; lastRaw = e.message ?: "ошибка связи"; null }
-        // Медленные датчики и блок АКПП иногда молчат: один быстрый повтор.
-        if (v == null && !failed && p.virtual == null && (p.slow || p.header != "7E0")) {
-            v = try { fetch(p) } catch (e: IOException) { failed = true; lastRaw = e.message ?: "ошибка связи"; null }
-        }
+        val v = try { fetch(p) } catch (e: IOException) { failed = true; lastRaw = e.message ?: "ошибка связи"; null }
         if (failed) onFail() else onOk()
         val t = System.currentTimeMillis()
         if (v != null && p.virtual == null) {
@@ -427,6 +428,7 @@ class ObdEngine(
         private const val QUARANTINE_MISSES = 3
         private const val RAW_CACHE_MS = 1_000L
         const val KEY_DISABLED_PIDS = "disabled_pids"
+        @Volatile var ecoMode: Boolean = false
 
         fun disabledPids(prefs: SharedPreferences): Set<String> =
             prefs.getStringSet(KEY_DISABLED_PIDS, null)?.toSet() ?: emptySet()

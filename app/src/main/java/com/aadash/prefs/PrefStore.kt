@@ -18,11 +18,11 @@ import java.io.OutputStream
 const val DEFAULT_SETTINGS = """
 screens {
   gauges {
-    pid: "torque_0c,0"
+    pid: "torque_0c"
     showLabel: true
     label: "RPM"
     icon: "ic_cylinder"
-    maxValue: 10000
+    maxValue: 6000
     unit: "rpm"
     wholeNumbers: true
     ticksActive: true
@@ -30,11 +30,11 @@ screens {
     disabled: false
   }
   gauges {
-    pid: "torque_0d,0"
+    pid: "torque_0d"
     showLabel: true
     label: "Speed"
     icon: "ic_barometer"
-    maxValue: 160
+    maxValue: 220
     unit: "km/h"
     highVisActive: true
     ticksActive: true
@@ -42,12 +42,13 @@ screens {
     disabled: false
   }
   gauges {
-    pid: "torque_11,0"
+    pid: "torque_05"
     showLabel: true
-    label: "Throttle"
-    icon: "ic_throttle"
-    maxValue: 100
-    unit: "%"
+    label: "Coolant"
+    icon: "ic_coolant"
+    minValue: 40
+    maxValue: 120
+    unit: "°C"
     ticksActive: true
     chartColor: -1476547
     disabled: false

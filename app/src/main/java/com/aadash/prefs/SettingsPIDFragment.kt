@@ -144,8 +144,8 @@ class SettingsPIDFragment:  PreferenceFragmentCompat() {
                 obdService?.pids?.firstOrNull {
                     it.first == pidOnly
                 }?.let {entryVal ->
-                    var minVal = ceil(entryVal.second[3].toDouble()).toInt()
-                    var maxVal = floor(entryVal.second[4].toDouble()).toInt()
+                    var maxVal = floor(entryVal.second[3].toDouble()).toInt()
+                    var minVal = ceil(entryVal.second[4].toDouble()).toInt()
                     if (minVal == 0 && maxVal == 0) {
                         minVal = 0
                         maxVal = 100

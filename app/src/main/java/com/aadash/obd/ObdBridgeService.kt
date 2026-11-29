@@ -70,10 +70,10 @@ class ObdBridgeService : Service() {
 
         override fun getPIDValuesAsDouble(pidsToRetrieve: Array<String>): DoubleArray = guarded(
             "getPIDValuesAsDouble",
-            { DoubleArray(pidsToRetrieve.size) }
+            { DoubleArray(pidsToRetrieve.size) { Double.NaN } }
         ) {
             val e = engine
-            DoubleArray(pidsToRetrieve.size) { e?.value(pidsToRetrieve[it]) ?: 0.0 }
+            DoubleArray(pidsToRetrieve.size) { e?.value(pidsToRetrieve[it]) ?: Double.NaN }
         }
 
         override fun isConnectedToECU(): Boolean =

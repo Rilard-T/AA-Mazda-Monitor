@@ -142,6 +142,9 @@
     <string name="backup_imported">Backup restored: %1$d regeneration entries</string>
     <string name="backup_invalid">This is not a backup file</string>
     <string name="update_corrupt">The downloaded file is corrupted. Please try again.</string>
+    <string name="installing_shizuku">Installing via Shizuku (Play source)…</string>
+    <string name="shizuku_install_ok">Installed via Shizuku (Play source)</string>
+    <string name="shizuku_install_failed">Shizuku install failed, opening system installer</string>
     <string name="whole_numbers">Whole numbers</string>
     <string name="whole_numbers_desc">Display without decimal places</string>
     <string name="gauge_settings">Gauge Settings</string>
