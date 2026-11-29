@@ -289,33 +289,35 @@ class ObdPrefsFragment : PreferenceFragmentCompat() {
         turbo.setOnPreferenceChangeListener { _, _ -> ObdBridgeService.reconnect(ctx); true }
         poll.addPreference(turbo)
 
-        // --- сажевый фильтр ---
-        val dpfCat = category(getString(R.string.obd_cat_dpf))
-        val dpf = EditTextPreference(ctx)
-        dpf.key = "dpf_full_gl_ui"
-        dpf.isPersistent = false                 // число храним сами как float (его читает ObdEngine)
-        dpf.title = getString(R.string.obd_pref_dpf_threshold)
-        dpf.dialogTitle = getString(
-            R.string.obd_pref_dpf_threshold_dialog, ObdConfig.DPF_FULL_GL.toString()
-        )
-        dpf.text = prefs.getFloat("dpf_full_gl", 0f).takeIf { it > 0 }?.toString() ?: ""
-        dpf.setOnBindEditTextListener { it.inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL }
-        dpf.summaryProvider = Preference.SummaryProvider<EditTextPreference> { p ->
-            val v = if (p.text.isNullOrBlank())
-                getString(R.string.obd_pref_dpf_threshold_default, ObdConfig.DPF_FULL_GL.toString())
-            else getString(R.string.obd_pref_dpf_threshold_value, p.text)
-            getString(R.string.obd_pref_dpf_threshold_summary, v)
-        }
-        dpf.setOnPreferenceChangeListener { _, v ->
-            val f = v.toString().replace(',', '.').toFloatOrNull()
-            if (f == null || (f != 0f && (f < 0.5f || f > 20f))) {
-                Toast.makeText(ctx, R.string.obd_pref_dpf_threshold_invalid, Toast.LENGTH_SHORT).show()
-                return@setOnPreferenceChangeListener false
+        // --- сажевый фильтр (скрываем для универсального профиля) ---
+        if (!com.aadash.prefs.AppProfiles.isUniversal(ctx)) {
+            val dpfCat = category(getString(R.string.obd_cat_dpf))
+            val dpf = EditTextPreference(ctx)
+            dpf.key = "dpf_full_gl_ui"
+            dpf.isPersistent = false                 // число храним сами как float (его читает ObdEngine)
+            dpf.title = getString(R.string.obd_pref_dpf_threshold)
+            dpf.dialogTitle = getString(
+                R.string.obd_pref_dpf_threshold_dialog, ObdConfig.DPF_FULL_GL.toString()
+            )
+            dpf.text = prefs.getFloat("dpf_full_gl", 0f).takeIf { it > 0 }?.toString() ?: ""
+            dpf.setOnBindEditTextListener { it.inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL }
+            dpf.summaryProvider = Preference.SummaryProvider<EditTextPreference> { p ->
+                val v = if (p.text.isNullOrBlank())
+                    getString(R.string.obd_pref_dpf_threshold_default, ObdConfig.DPF_FULL_GL.toString())
+                else getString(R.string.obd_pref_dpf_threshold_value, p.text)
+                getString(R.string.obd_pref_dpf_threshold_summary, v)
             }
-            prefs.edit().putFloat("dpf_full_gl", f).apply()
-            true
+            dpf.setOnPreferenceChangeListener { _, v ->
+                val f = v.toString().replace(',', '.').toFloatOrNull()
+                if (f == null || (f != 0f && (f < 0.5f || f > 20f))) {
+                    Toast.makeText(ctx, R.string.obd_pref_dpf_threshold_invalid, Toast.LENGTH_SHORT).show()
+                    return@setOnPreferenceChangeListener false
+                }
+                prefs.edit().putFloat("dpf_full_gl", f).apply()
+                true
+            }
+            dpfCat.addPreference(dpf)
         }
-        dpfCat.addPreference(dpf)
 
         // --- приложение ---
         val app = category(getString(R.string.obd_cat_app))

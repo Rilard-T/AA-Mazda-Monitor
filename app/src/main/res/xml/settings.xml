@@ -43,6 +43,11 @@
             android:persistent="false"
             android:title="@string/media_access_title"
             android:summary="@string/media_access_summary" />
+        <SwitchPreferenceCompat
+            android:key="eco_mode"
+            android:defaultValue="false"
+            android:title="@string/eco_mode_title"
+            android:summary="@string/eco_mode_summary" />
     </PreferenceCategory>
 
     <PreferenceCategory
@@ -55,6 +60,7 @@
     </PreferenceCategory>
 
     <PreferenceCategory
+        android:key="cat_regen_journal"
         android:singleLineTitle="false"
         android:title="@string/obd_exp_journal">
         <Preference
@@ -80,6 +86,7 @@
     </PreferenceCategory>
 
     <PreferenceCategory
+        android:key="cat_experimental"
         android:singleLineTitle="false"
         android:title="@string/obd_exp_title">
         <Preference

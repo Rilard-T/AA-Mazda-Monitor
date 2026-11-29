@@ -588,4 +588,6 @@
     <string name="credits_basedon">На базе SDK и демо-приложения:</string>
     <string name="credits_drivesafely">Безопасной дороги.</string>
     <string name="icon_credits">Источники иконок</string>
+    <string name="eco_mode_title">Экономичный режим</string>
+    <string name="eco_mode_summary">Реже обновляет приборы и графики для экономии батареи</string>
 </resources>

@@ -2,6 +2,10 @@
 
 **Русский**
 
+- Ускорено обновление приборов и графиков (60 FPS и быстрый отклик стрелок по умолчанию) и добавлен переключатель **«Экономичный режим»** для снижения нагрузки на батарею.
+- Исправлен опрос на бензиновых авто без режима `22`: стандартные PID, отсутствующие в `supported`, больше не опрашиваются (без ошибок `7F0112`), а старый пик сажи не подставляется при отсутствии датчика.
+- Для профиля «Универсальный OBD-II» скрыты разделы журнала прожигов, экспериментальных функций и порога сажи.
+- Установка с Play-источником теперь в первую очередь вызывает штатный `PackageInstaller` для лучшей совместимости с OEM-оболочками.
 - Добавлены два встроенных профиля: «Mazda Diesel» и «Универсальный OBD-II» (стандартные OBD-II PID без DPF), с безопасной миграцией существующих профилей и бесшовным переключением на лету без перезапуска Android Auto.
 - Добавлен индикатор статуса связи OBD (точка на экране AA) для быстрого контроля подключения.
 - На информационных плитках появилась настройка красной зоны («Красная зона…») с подсветкой превышения порога.
@@ -16,6 +20,10 @@
 
 **English**
 
+- Increased gauge and graph refresh responsiveness (60 FPS and fast needle response by default) and added an **"Eco mode"** toggle to save battery.
+- Fixed polling on petrol cars without mode `22`: unsupported standard PIDs are skipped without `7F0112` errors, and stale soot peaks are no longer shown when no soot sensor is present.
+- Hid regeneration log, experimental features, and soot threshold settings when the "Universal OBD-II" profile is active.
+- Play-source installation now prioritizes the stock `PackageInstaller` for better compatibility with OEM skins.
 - Added two built-in profiles: "Mazda Diesel" and "Universal OBD-II" (standard OBD-II PIDs without DPF), with safe migration of existing profiles and seamless hot-switching without restarting Android Auto.
 - Added an OBD link status indicator dot on the Android Auto screen.
 - Added red-zone threshold highlighting for info tiles ("Red zone…") in the layout editor.

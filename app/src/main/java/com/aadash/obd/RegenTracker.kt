@@ -272,7 +272,7 @@ class RegenTracker internal constructor(
 
     @Synchronized fun lastSootPeak(): Double? = valid().lastOrNull()?.soot
     @Synchronized fun avgSootPeak(n: Int): Double? = valid().takeLast(n).map { it.soot }.takeIf { it.isNotEmpty() }?.average()
-    @Synchronized fun currentSootPeak(): Double? = sootPeak.takeIf { it > 0 }
+    @Synchronized fun currentSootPeak(): Double? = if (lastSoot != null) sootPeak.takeIf { it > 0 } else null
     @Synchronized fun currentSoot(): Double? = lastSoot
     @Synchronized fun regenActive(): Boolean = active
 

@@ -599,4 +599,6 @@
     <string name="pid_ff901b_name">Battery state of charge</string>
     <string name="pid_ff901b_short">Battery</string>
     <string name="pid_ff901b_unit">%</string>
+    <string name="eco_mode_title">Eco mode</string>
+    <string name="eco_mode_summary">Reduces gauge and graph refresh rate to save battery</string>
 </resources>

@@ -156,6 +156,8 @@ Separate installer tools (like AAEnabler) are no longer needed — the app insta
 - Manually: **"About" → "Install APK" → "Install from Play source"** (or **"Choose file from storage"**).
 - Settings, the regeneration log and the layout are preserved; no need to uninstall the app.
 
+> **Note for Tecno (HiOS), Infinix (XOS), and some Xiaomi (HyperOS) devices:** the OEM package installer may ignore the installer source passed from a regular app. If the app still does not appear in Android Auto after reinstalling from inside the app, install the APK via **KingInstaller** (or from a PC: `adb install -i com.android.vending app-nav-release.apk`).
+
 ---
 
 ## Connecting the adapter

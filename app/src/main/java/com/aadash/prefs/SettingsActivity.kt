@@ -130,21 +130,7 @@ class SettingsActivity : AppCompatActivity(),
     private fun installPlaySource(downloadId: Long) {
         val uri = (getSystemService(DOWNLOAD_SERVICE) as DownloadManager)
             .getUriForDownloadedFile(downloadId) ?: return
-        val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            Intent(Intent.ACTION_INSTALL_PACKAGE).also {
-                it.data = uri
-                it.flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK
-            }
-        } else {
-            Intent(Intent.ACTION_VIEW).also {
-                it.setDataAndTypeAndNormalize(uri, "application/vnd.android.package-archive")
-                it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-        }
-        intent.putExtra(Intent.EXTRA_NOT_UNKNOWN_SOURCE, true)
-        intent.putExtra(Intent.EXTRA_INSTALLER_PACKAGE_NAME, "com.android.vending")
-        runCatching { applicationContext.startActivity(intent) }
-            .onFailure { Timber.e(it, "Play-source install failed") }
+        installPlaySourceUri(uri)
     }
 
     /** Выбор: скачать из релиза или выбрать APK из памяти. */
@@ -171,23 +157,44 @@ class SettingsActivity : AppCompatActivity(),
             .show()
     }
 
-    /** Установка выбранного APK с источником com.android.vending. */
+    /** Установка выбранного APK с источником com.android.vending (с приоритетом штатного Google/AOSP PackageInstaller). */
     private fun installPlaySourceUri(uri: Uri) {
-        val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            Intent(Intent.ACTION_INSTALL_PACKAGE).also {
-                it.data = uri
-                it.flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK
+        val useActivity = !isFinishing && !isDestroyed
+        fun buildIntent(pkg: String?): Intent {
+            val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                Intent(Intent.ACTION_INSTALL_PACKAGE).also {
+                    it.data = uri
+                    it.flags = Intent.FLAG_GRANT_READ_URI_PERMISSION
+                }
+            } else {
+                Intent(Intent.ACTION_VIEW).also {
+                    it.setDataAndTypeAndNormalize(uri, "application/vnd.android.package-archive")
+                }
             }
-        } else {
-            Intent(Intent.ACTION_VIEW).also {
-                it.setDataAndTypeAndNormalize(uri, "application/vnd.android.package-archive")
-                it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
+            if (!useActivity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            intent.putExtra(Intent.EXTRA_NOT_UNKNOWN_SOURCE, true)
+            intent.putExtra(Intent.EXTRA_INSTALLER_PACKAGE_NAME, "com.android.vending")
+            if (pkg != null) intent.setPackage(pkg)
+            return intent
         }
-        intent.putExtra(Intent.EXTRA_NOT_UNKNOWN_SOURCE, true)
-        intent.putExtra(Intent.EXTRA_INSTALLER_PACKAGE_NAME, "com.android.vending")
-        runCatching { applicationContext.startActivity(intent) }
-            .onFailure { Timber.e(it, "Play-source install from storage failed") }
+
+        val stockPkg = listOf("com.google.android.packageinstaller", "com.android.packageinstaller")
+            .firstOrNull { pkg -> packageManager.resolveActivity(buildIntent(pkg), 0) != null }
+
+        val launched = if (stockPkg != null) {
+            runCatching {
+                if (useActivity) startActivity(buildIntent(stockPkg))
+                else applicationContext.startActivity(buildIntent(stockPkg))
+            }.isSuccess
+        } else {
+            false
+        }
+        if (!launched) {
+            runCatching {
+                if (useActivity) startActivity(buildIntent(null))
+                else applicationContext.startActivity(buildIntent(null))
+            }.onFailure { Timber.e(it, "Play-source install failed") }
+        }
     }
 
     /** Первый запуск: коротко объясняет, как ставить обновления с Play-источником. */

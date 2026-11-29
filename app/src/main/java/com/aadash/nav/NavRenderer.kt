@@ -63,7 +63,17 @@ class NavRenderer(context: Context) : SurfaceCallback {
     private var choreographer: Choreographer? = null
     @Volatile private var running = false
     private var lastNanos = 0L
+    private var lastDrawNanos = 0L
+    @Volatile private var ecoMode = false
     private var hardware = true
+    private val defaultPrefs = androidx.preference.PreferenceManager.getDefaultSharedPreferences(appContext)
+    private val ecoListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { sp, key ->
+        if (key == "eco_mode") {
+            val eco = sp.getBoolean("eco_mode", false)
+            ecoMode = eco
+            NavData.ecoMode = eco
+        }
+    }
 
     private val areaF = RectF()
     private var areaInit = false
@@ -79,15 +89,24 @@ class NavRenderer(context: Context) : SurfaceCallback {
     private val frame = object : Choreographer.FrameCallback {
         override fun doFrame(frameTimeNanos: Long) {
             if (!running) return
-            val dt = if (lastNanos == 0L) 0.016f
-            else ((frameTimeNanos - lastNanos) / 1e9f).coerceIn(0.001f, 0.1f)
+            if (ecoMode && lastDrawNanos != 0L && (frameTimeNanos - lastDrawNanos) < 33_000_000L) {
+                choreographer?.postFrameCallback(this)
+                return
+            }
+            val prev = if (ecoMode && lastDrawNanos != 0L) lastDrawNanos else lastNanos
+            val dt = if (prev == 0L) 0.016f
+            else ((frameTimeNanos - prev) / 1e9f).coerceIn(0.001f, 0.1f)
             lastNanos = frameTimeNanos
+            lastDrawNanos = frameTimeNanos
             draw(dt)
             choreographer?.postFrameCallback(this)
         }
     }
 
     override fun onSurfaceAvailable(surfaceContainer: SurfaceContainer) {
+        ecoMode = defaultPrefs.getBoolean("eco_mode", false)
+        NavData.ecoMode = ecoMode
+        defaultPrefs.registerOnSharedPreferenceChangeListener(ecoListener)
         if (surfaceContainer.width != width || surfaceContainer.height != height) areaInit = false
         surface = surfaceContainer.surface
         width = surfaceContainer.width
@@ -125,6 +144,7 @@ class NavRenderer(context: Context) : SurfaceCallback {
     }
 
     override fun onSurfaceDestroyed(surfaceContainer: SurfaceContainer) {
+        defaultPrefs.unregisterOnSharedPreferenceChangeListener(ecoListener)
         stop()
         surface = null
     }
@@ -229,7 +249,8 @@ class NavRenderer(context: Context) : SurfaceCallback {
             if (idx <= 0 || layout.graphs.isEmpty()) {
                 val narrow = (tr - tl) < (tb - tt) * layout.narrowAspect
                 val form = layout.form(if (narrow) NavLayoutStore.NARROW else NavLayoutStore.WIDE)
-                val k = 1f - exp(-dt / 0.12f)
+                val tau = if (ecoMode) 0.14f else 0.045f
+                val k = 1f - exp(-dt / tau)
                 for (item in form.items) {
                     if (item.kind == NavItem.GAUGE) {
                         val gs = states.getOrPut(item.id) { GaugeState(item.min) }

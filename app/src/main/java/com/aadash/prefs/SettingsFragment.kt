@@ -99,6 +99,9 @@ class SettingsFragment : PreferenceFragmentCompat() {
     override fun onStart() {
         super.onStart()
         (requireActivity() as SettingsActivity).supportActionBar!!.subtitle = null
+        val isUniversal = AppProfiles.isUniversal(requireContext())
+        findPreference<Preference>("cat_regen_journal")?.isVisible = !isUniversal
+        findPreference<Preference>("cat_experimental")?.isVisible = !isUniversal
         updateRegenStats()
     }
 

@@ -16,6 +16,7 @@ object NavData {
     private val texts = ConcurrentHashMap<String, String>()
     private val history = ConcurrentHashMap<String, ArrayDeque<Pair<Long, Double>>>()
     private const val HISTORY_LIMIT = 600
+    @Volatile var ecoMode: Boolean = false
     @Volatile private var running = false
     private var thread: Thread? = null
 
@@ -122,7 +123,7 @@ object NavData {
                     recordHistory(now)
                     lastHistory = now
                 }
-                Thread.sleep(30)
+                Thread.sleep(if (ecoMode) 60L else 20L)
             } catch (e: InterruptedException) {
                 return
             } catch (e: Exception) {
