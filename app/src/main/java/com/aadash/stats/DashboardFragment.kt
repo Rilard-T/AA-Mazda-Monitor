@@ -222,6 +222,11 @@ open class DashboardFragment : AlbumArt() {
                 binding.showObdDot = !it
             }
         }
+        registerWithView {
+            data -> data.map { it.ecoMode }.distinctUntilChanged().collect {
+                gaugeRefresher.setEcoMode(it)
+            }
+        }
         registerWithView{
             gaugeRefresher.connectStatus.collect {
                 binding.status = when (it) {

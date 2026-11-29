@@ -101,6 +101,12 @@
             android:persistent="false"
             android:summary="@string/pref_obd_indicator_desc"
             android:title="@string/pref_obd_indicator" />
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="ecoMode"
+            android:persistent="false"
+            android:summary="@string/eco_mode_summary"
+            android:title="@string/eco_mode_title" />
     </PreferenceCategory>
 
     <PreferenceCategory

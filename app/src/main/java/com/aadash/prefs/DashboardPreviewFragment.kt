@@ -14,8 +14,6 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.fragment.app.Fragment
 import com.aadash.stats.R
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
 
 
 class DashboardPreviewFragment: Fragment() {
@@ -30,10 +28,6 @@ class DashboardPreviewFragment: Fragment() {
         savedInstanceState: Bundle?
     ): View? {
         val view = inflater.inflate(R.layout.fragment_dashboard_preview, container, false)
-        val data = runBlocking {
-            requireContext().dataStore.data.first()
-        }
-        inflater.context.setTheme(mapTheme(requireContext(), data.selectedTheme))
         forceRotate(true)
         return view
     }

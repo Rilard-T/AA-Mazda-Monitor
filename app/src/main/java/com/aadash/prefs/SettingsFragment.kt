@@ -39,6 +39,7 @@ class SettingsFragment : PreferenceFragmentCompat() {
     lateinit var valueScalePref: SeekBarPreference
     lateinit var labelScalePref: SeekBarPreference
     lateinit var showObdIndicatorPref: SwitchPreferenceCompat
+    lateinit var ecoModePref: SwitchPreferenceCompat
     lateinit var hideHeaderPref: SwitchPreferenceCompat
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -61,6 +62,7 @@ class SettingsFragment : PreferenceFragmentCompat() {
         labelScalePref = findPreference("labelScale")!!
         hideHeaderPref = findPreference("hideHeader")!!
         showObdIndicatorPref = findPreference("showObdIndicator")!!
+        ecoModePref = findPreference("ecoMode")!!
         themePref.summaryProvider = ListPreference.SimpleSummaryProvider.getInstance()
         fontPref.summaryProvider = ListPreference.SimpleSummaryProvider.getInstance()
         backgroundPref.summaryProvider = ListPreference.SimpleSummaryProvider.getInstance()
@@ -181,6 +183,10 @@ class SettingsFragment : PreferenceFragmentCompat() {
             updateDatastorePref { it.setHideObdIndicator(!(newValue as Boolean)) }
             return@setOnPreferenceChangeListener true
         }
+        ecoModePref.setOnPreferenceChangeListener { _, newValue ->
+            updateDatastorePref { it.setEcoMode(newValue as Boolean) }
+            return@setOnPreferenceChangeListener true
+        }
         showMusicPref.setOnPreferenceChangeListener { _, newValue ->
             val enabled = newValue as Boolean
             if (enabled && !NotiService.isNotificationAccessEnabled(requireContext())) {
@@ -256,6 +262,7 @@ class SettingsFragment : PreferenceFragmentCompat() {
                 labelScalePref.value = if (it.labelScale == 0) 100 else it.labelScale
                 hideHeaderPref.isChecked = it.hideHeader
                 showObdIndicatorPref.isChecked = !it.hideObdIndicator
+                ecoModePref.isChecked = it.ecoMode
             }
         }
         lifecycleScope.launch {

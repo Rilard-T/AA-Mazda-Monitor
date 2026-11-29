@@ -113,11 +113,10 @@ configurations {
 dependencies {
     // Replaced with updated SDK from "https://github.com/cupral/aauto-sdk.git" (as git-submodule)
     //implementation 'com.github.martoreto:aauto-sdk:v4.7'
-    implementation project(path: ':speedviewlib', configuration: 'default')
+    implementation project(':speedviewlib')
     implementation files('../lib/aauto.aar')
 
     implementation 'com.jjoe64:graphview:4.2.2'
-    implementation 'com.github.christophesmet:android_maskable_layout:v1.3.1'
     implementation 'androidx.appcompat:appcompat:1.7.0'
     implementation 'androidx.cardview:cardview:1.0.0'
     implementation 'androidx.constraintlayout:constraintlayout:2.2.0'
@@ -127,14 +126,9 @@ dependencies {
 
     //noinspection GradleDependency
     implementation 'com.google.guava:guava:32.1.2-jre'
-    implementation 'com.google.android.gms:play-services-auth:21.3.0'
-    implementation 'com.google.android.gms:play-services-identity:18.0.1'
-    implementation 'androidx.legacy:legacy-support-v4:1.0.0'
     implementation 'androidx.preference:preference-ktx:1.2.1'
     implementation "androidx.datastore:datastore-preferences:1.1.1"
     implementation 'androidx.lifecycle:lifecycle-runtime-ktx:2.8.7'
-    implementation 'androidx.navigation:navigation-ui-ktx:2.8.5'
-    implementation project(':speedviewlib')
 
     testImplementation 'junit:junit:4.13.2'
     implementation "org.jetbrains.kotlin:kotlin-stdlib-jdk8:$kotlin_version"
@@ -180,8 +174,6 @@ dependencies {
     implementation 'androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7'
     // Optional - Integration with LiveData
     implementation 'androidx.compose.runtime:runtime-livedata'
-
-    implementation "org.burnoutcrew.composereorderable:reorderable:0.9.6"
 }
 
 protobuf {

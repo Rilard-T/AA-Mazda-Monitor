@@ -28,9 +28,30 @@ class GaugeRefresher {
     val connectStatus = conWatcher.asSharedFlow()
     val cache = HashMap<Int, HashMap<Int, GaugeData>>()
     private var batchTimer: ScheduledFuture<*>? = null
+    private var lastService: ObdServiceClient? = null
 
     companion object {
+        const val FAST_REFRESH_INTERVAL = 100L
+        const val ECO_REFRESH_INTERVAL = 300L
         const val REFRESH_INTERVAL = 300L
+        @Volatile var currentRefreshIntervalMs: Long = FAST_REFRESH_INTERVAL
+    }
+
+    fun setEcoMode(enabled: Boolean) {
+        val next = if (enabled) ECO_REFRESH_INTERVAL else FAST_REFRESH_INTERVAL
+        if (currentRefreshIntervalMs == next) return
+        currentRefreshIntervalMs = next
+        val svc = lastService
+        if (batchTimer != null && svc != null) {
+            batchTimer?.cancel(true)
+            batchTimer = executor.scheduleWithFixedDelay({
+                try {
+                    doRefreshBatch(svc)
+                } catch (e: Exception) {
+                    Timber.e("Refresh failed", e)
+                }
+            }, 0, currentRefreshIntervalMs, TimeUnit.MILLISECONDS)
+        }
     }
 
     fun populateQuery(pos: Int, screen: Int, query: Display): GaugeData {
@@ -50,16 +71,17 @@ class GaugeRefresher {
     }
 
     suspend fun makeExecutors(service: ObdServiceClient) {
+        lastService = service
         val foundValid = data.values.any { it.pid != null }
         if (foundValid && batchTimer == null) {
-            Timber.i("Scheduled batch refresh for ${data.size} items")
+            Timber.i("Scheduled batch refresh for ${data.size} items (${currentRefreshIntervalMs}ms)")
             batchTimer = executor.scheduleWithFixedDelay({
                 try {
                     doRefreshBatch(service)
                 } catch (e: Exception) {
                     Timber.e("Refresh failed", e)
                 }
-            }, 0, REFRESH_INTERVAL, TimeUnit.MILLISECONDS)
+            }, 0, currentRefreshIntervalMs, TimeUnit.MILLISECONDS)
         }
         if (!foundValid) conWatcher.value = ConnectStatus.SETUP_GAUGE
         service.addConnectCallback {

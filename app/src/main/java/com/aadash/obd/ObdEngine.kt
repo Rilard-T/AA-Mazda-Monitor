@@ -113,7 +113,9 @@ class ObdEngine(
         Timber.i("Режим 01, заявлено блоком: %s", supported.sorted().joinToString(", ") { "%02X".format(it) })
         failures = 0; okStreak = 0
         lastAnswerAt = System.currentTimeMillis()   // блок ответил на 0100 — зажигание включено
-        readId("33")                                       // барометр нужен для расчёта наддува
+        if (supported.isEmpty() || 0x33 in supported) {
+            readId("33")                            // барометр нужен для расчёта наддува
+        }
         bg = Thread(::backgroundLoop, "obd-regen").also { it.isDaemon = true; it.start() }
         // Torque-стиль: сразу после подключения проверяем, на какие нестандартные датчики блок отвечает.
         // Результат прошлого опроса показываем сразу, затем обновляем его.
@@ -164,7 +166,7 @@ class ObdEngine(
         Timber.i(
             "Состояние %s: сажа %s г/л (макс %s), DPF %s%% (порог %s), статус %s, счётчик %s, пробег %s км, обороты %s, скорость %s, EGT %s, ОЖ %s, АКПП %s, масло %s",
             java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date(now)),
-            f(soot, 2), f(tracker.currentSootPeak(), 2), f(dpf, 1), f(full, 2),
+            f(soot, 2), if (soot != null) f(tracker.currentSootPeak(), 2) else "—", f(dpf, 1), f(full, 2),
             f(v("ff9006")), f(v("ff9001")), f(v("ff9002")), f(v("0c")), f(v("0d")), f(lastEgt), f(v("05")), f(v("ff9005")), f(v("5c")),
         )
     }
@@ -320,6 +322,7 @@ class ObdEngine(
     /** Запрос к адаптеру и обработка результата; вызывать только под монитором объекта. */
     private fun readLocked(p: PidDef): Double? {
         if (p.id in disabledPids || p.id in quarantined) return null
+        if (p.isStandard && supported.isNotEmpty() && p.stdPid !in supported) return null
         var failed = false
         var v = try { fetch(p) } catch (e: IOException) { failed = true; lastRaw = e.message ?: "ошибка связи"; null }
         // Медленные датчики и блок АКПП иногда молчат: один быстрый повтор.

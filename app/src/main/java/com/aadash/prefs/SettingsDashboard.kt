@@ -47,9 +47,11 @@ class SettingsDashboard : PreferenceFragmentCompat() {
             obdService.loadPidInformation(false) { pids ->
                 activity?.let {
                     it.runOnUiThread {
+                        if (!isAdded) return@runOnUiThread
                         mainCat.title = null
                         val dbIndex = dashboardIndex()
-                        lifecycleScope.launch {
+                        collectJob?.cancel()
+                        collectJob = viewLifecycleOwner.lifecycleScope.launch {
                             requireContext().dataStore.data.collect { userPreference ->
                                 val screen = userPreference.getScreens(dbIndex)
                                 performanceTitle.text = screen.title
@@ -94,6 +96,8 @@ class SettingsDashboard : PreferenceFragmentCompat() {
             mBound = false
         }
     }
+
+    private var collectJob: kotlinx.coroutines.Job? = null
 
     fun dashboardIndex(): Int {
         return requireArguments().getCharSequence("prefix")?.split("_")!!.last().toInt()

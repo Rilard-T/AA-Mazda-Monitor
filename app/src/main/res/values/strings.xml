@@ -594,4 +594,6 @@
     <string name="regen_stats_fmt">Entries: %1$d · Avg interval: %2$s · Avg soot: %3$s · Next in: %4$s</string>
     <string name="pref_obd_indicator">OBD link indicator</string>
     <string name="pref_obd_indicator_desc">Show a compact connection status dot in the corner</string>
+    <string name="eco_mode_title">Eco mode</string>
+    <string name="eco_mode_summary">Reduces gauge refresh rate to save battery</string>
 </resources>

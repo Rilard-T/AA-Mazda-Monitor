@@ -268,9 +268,10 @@ class GaugeFragment : Fragment() {
 
     private fun onUpdate(data: GaugeData) {
         val fVal = data.lastData.toFloat()
-        mClock.speedTo(fVal, GaugeRefresher.REFRESH_INTERVAL)
+        val animMs = GaugeRefresher.currentRefreshIntervalMs
+        mClock.speedTo(fVal, animMs)
         if (rayOn) {
-            mRayClock.speedTo(fVal, GaugeRefresher.REFRESH_INTERVAL)
+            mRayClock.speedTo(fVal, animMs)
         }
         if (data.display.maxMarksActive == MaxControl.MAX && data.maxValue.isFinite()) {
             mMax.setSpeedAt(data.maxValue.toFloat())
