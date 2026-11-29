@@ -337,7 +337,13 @@ class SettingsActivity : AppCompatActivity(),
         // Handle item selection
         return when (item.itemId) {
             R.id.action_preview -> {
-                launchFragment("preview", DashboardPreviewFragment())
+                // Тема приборов живёт в настройках Android Auto, а не в теме настроек:
+                // применяем её до создания предпросмотра, иначе все темы выглядят одинаково.
+                lifecycleScope.launch {
+                    val theme = runCatching { dataStore.data.first().selectedTheme }.getOrNull()
+                    setTheme(mapTheme(this@SettingsActivity, theme))
+                    launchFragment("preview", DashboardPreviewFragment())
+                }
                 true
             }
 

@@ -85,7 +85,9 @@ class GaugeData(var display: Display) {
     init {
         val value = display.pid
         if (value.startsWith(PREFIX)) {
-            pid = value.substring(PREFIX.length)
+            // В настройках 0.9.0–0.9.2 PID сохранён с индексом Torque («torque_0c,0»).
+            // Без обрезки хвоста id не находится, и прибор навсегда остаётся с нулём.
+            pid = value.substring(PREFIX.length).substringBefore(',')
         }
     }
 
