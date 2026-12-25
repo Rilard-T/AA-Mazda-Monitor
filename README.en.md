@@ -132,6 +132,17 @@ The app for those who want their own layout. The screen consists of tabs: gauges
 
 Long-press an element to open its menu, drag to move it, use the corner handle to resize. Do not forget to tap **"Save"**.
 
+**Layout editor on a PC.** You can edit the layout on a computer in a browser, with no software to install.
+
+1. Open [`tools/nav-layout-editor.html`](tools/nav-layout-editor.html) in the repository, click **Raw** (or the download icon) and save the file.
+2. Open the saved `nav-layout-editor.html` by double-clicking it in a browser (Chrome, Edge, Firefox). No internet or installation is needed.
+3. On the phone: **"AA NAV dashboards" → "Export layout (JSON file)"**, then move `aa-nav-layout.json` to the PC.
+4. In the editor click **"Open JSON"**, choose the file, and edit gauges and graphs.
+5. Click **"Download JSON"**, then move the new `aa-nav-layout.json` back to the phone.
+6. On the phone: **"AA NAV dashboards" → "Import layout (JSON file)"**. A broken file will not replace the current layout.
+
+The editor validates the layout before saving and shows the wide and narrow forms. The preview is approximate: no theme images and no real sensor values. The file format is described in [`docs/NAV_LAYOUT_FORMAT.md`](docs/NAV_LAYOUT_FORMAT.md).
+
 **Regeneration.** The regeneration status from the engine unit (`22 0380`) is shown as a banner: `0` — no regeneration, `1` or `2` — a regeneration is running. The banner can be placed in the header or the first row, and its shift, size and colours can be changed; it hides itself after the regeneration ends. The regeneration log is kept automatically; export and import are in settings, in the regeneration log section.
 
 **Updates.** The app checks the releases of the `nav` channel; tags look like `nav-<version>-<build number>`, and the version and build number are compared. Manual check: **"About" → "Check for updates"**.
