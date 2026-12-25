@@ -134,6 +134,8 @@
   <div class="brand">AA Dash Nav <span>· редактор раскладки</span></div>
   <div class="tools">
     <span id="status" class="status"></span>
+    <button id="btnUndo" title="Отменить (Ctrl+Z)" disabled>↶</button>
+    <button id="btnRedo" title="Повторить (Ctrl+Y)" disabled>↷</button>
     <button id="btnOpen">Открыть JSON</button>
     <input type="file" id="fileInput" accept=".json,application/json,text/plain" hidden>
     <button id="btnNew">Новый</button>
@@ -216,9 +218,13 @@
       </div>
       <div class="toggles">
         <label><input type="checkbox" id="pGrid"> Сетка редактора</label>
-        <label><input type="checkbox" id="pSnap"> Привязка к шагу 0.01</label>
+        <label><input type="checkbox" id="pSnap"> Привязка к сетке</label>
         <label><input type="checkbox" id="pTicks"> Деления на циферблате</label>
         <label><input type="checkbox" id="pDebug"> Отладочная сетка</label>
+        <label><input type="checkbox" id="pLive"> Живые значения (демо)</label>
+      </div>
+      <div class="field" style="margin-top:6px"><label>Шаг привязки</label>
+        <select id="snapStep"><option value="0.01">0.01</option><option value="0.005">0.005</option><option value="0.001">0.001</option></select>
       </div>
     </div>
 
@@ -248,7 +254,7 @@
       <span style="color:var(--muted)" id="stageInfo"></span>
     </div>
     <div class="canvasWrap"><canvas id="cv"></canvas></div>
-    <div class="hint">Тяните элемент мышью, чтобы переместить. Уголок у выбранного элемента меняет размер. Стрелки — сдвиг, Delete — удалить. Координаты — доли области от 0 до 1.</div>
+    <div class="hint">Тяните элемент мышью, чтобы переместить. Уголок у выбранного элемента меняет размер. Стрелки — сдвиг, Delete — удалить, Ctrl+Z — отменить, Ctrl+Y — повторить, пробел — живые значения. Координаты — доли области от 0 до 1.</div>
   </section>
 
   <aside class="right" id="props">
@@ -357,6 +363,8 @@ let gridOn = true, snapOn = true;
 let labelLang = "ru";
 let aspectWide = 2.27, aspectNarrow = 0.75;
 let drag = null;
+let snapStep = 0.01;
+let liveOn = false, liveFrame = 0;
 
 // ---------- helpers ----------
 function defaultRegen() {
@@ -563,6 +571,92 @@ function resizeCanvas() {
 
 let viewW = 300, viewH = 200;
 
+// ---------- отмена и повтор ----------
+let hist = [], histIdx = -1, histTimer = null, restoring = false;
+function snapJson() { return JSON.stringify(buildExportDoc()); }
+function histPush() {
+  if (restoring) return;
+  clearTimeout(histTimer);
+  const s = snapJson();
+  if (s === hist[histIdx]) return;
+  hist = hist.slice(0, histIdx + 1);
+  hist.push(s);
+  if (hist.length > 80) hist.shift();
+  histIdx = hist.length - 1;
+  histButtons();
+}
+function touchHist() {
+  if (restoring) return;
+  clearTimeout(histTimer);
+  histTimer = setTimeout(histPush, 450);
+}
+function flushHist() {
+  if (restoring) return;
+  clearTimeout(histTimer);
+  histPush();
+}
+function resetHist() {
+  clearTimeout(histTimer);
+  hist = [snapJson()]; histIdx = 0; histButtons();
+}
+function histButtons() {
+  const u = document.getElementById("btnUndo"), r = document.getElementById("btnRedo");
+  if (u) u.disabled = histIdx <= 0;
+  if (r) r.disabled = histIdx >= hist.length - 1;
+}
+function applyHist() {
+  restoring = true;
+  clearTimeout(histTimer);
+  doc = normalizeDoc(JSON.parse(hist[histIdx]));
+  if (activeDash >= 0 && !(doc.dashes && doc.dashes[activeDash])) activeDash = -1;
+  if (selectedId && !getItems().some(x => x.id === selectedId)) selectedId = null;
+  refreshAll();
+  restoring = false;
+  histButtons();
+}
+function undo() {
+  flushHist();
+  if (histIdx <= 0) return;
+  histIdx--;
+  applyHist();
+  setStatus("Действие отменено", "");
+}
+function redo() {
+  flushHist();
+  if (histIdx >= hist.length - 1) return;
+  histIdx++;
+  applyHist();
+  setStatus("Действие повторено", "");
+}
+
+// ---------- живые значения (демо) ----------
+function liveFrac(it, ch) {
+  const s = (it.id || "x") + ":" + (it.pid || "") + ":" + ch;
+  let seed = 0;
+  for (let i = 0; i < s.length; i++) seed = (seed * 31 + s.charCodeAt(i)) % 1000;
+  const t = performance.now() / 1000;
+  const ph = (seed / 1000) * Math.PI * 2;
+  const sp = 0.6 + (seed % 5) * 0.12;
+  return 0.5 + 0.42 * Math.sin(t * sp + ph);
+}
+function liveTick() {
+  if (!liveOn) { liveFrame = 0; return; }
+  draw();
+  liveFrame = requestAnimationFrame(liveTick);
+}
+function setLive(on) {
+  liveOn = !!on;
+  const el = document.getElementById("pLive");
+  if (el) el.checked = liveOn;
+  if (liveOn) {
+    if (!liveFrame) liveFrame = requestAnimationFrame(liveTick);
+  } else {
+    if (liveFrame) cancelAnimationFrame(liveFrame);
+    liveFrame = 0;
+    draw();
+  }
+}
+
 function draw() {
   if (!doc) return;
   const dims = resizeCanvas();
@@ -603,6 +697,7 @@ function draw() {
     stageTitle.textContent = dn + " · " + (activeForm === "wide" ? "широкая форма" : "узкая форма");
     stageInfo.textContent = "элементов: " + getItems().length + " · пропорция " + currentAspect().toFixed(2);
   }
+  touchHist();
 }
 
 function drawGauge(it, W, H, ts) {
@@ -628,7 +723,7 @@ function drawGauge(it, W, H, ts) {
   if (style === "half_dual") {
     const startL = Math.PI / 2, spanL = Math.PI;
     const startR = -Math.PI / 2, spanR = Math.PI;
-    drawDialArc(cx, cy, R, startL, spanL, it, ts, 0.35, true);
+    drawDialArc(cx, cy, R, startL, spanL, it, ts, liveOn ? liveFrac(it, 0) : 0.35, true);
     ctx.fillStyle = "#aab9dc";
     ctx.font = "600 " + Math.max(7, labelSize * 0.78) + "px system-ui, sans-serif";
     ctx.textAlign = "right";
@@ -638,16 +733,16 @@ function drawGauge(it, W, H, ts) {
     ctx.restore();
     drawDialArc(cx, cy, R, startR, spanR, {
       min: num(it.min2, 0), max: num(it.max2, 100), scale: num(it.scale2, 1), red: num(it.red2, 0), dec: it.dec || 0
-    }, ts, 0.5, false);
+    }, ts, liveOn ? liveFrac(it, 1) : 0.5, false);
     return;
   }
 
   if (style === "half_left") {
-    drawDialArc(cx, cy, R, Math.PI / 2, Math.PI, it, ts, 0.4, true);
+    drawDialArc(cx, cy, R, Math.PI / 2, Math.PI, it, ts, liveOn ? liveFrac(it, 0) : 0.4, true);
   } else if (style === "half_right") {
-    drawDialArc(cx, cy, R, -Math.PI / 2, Math.PI, it, ts, 0.4, true);
+    drawDialArc(cx, cy, R, -Math.PI / 2, Math.PI, it, ts, liveOn ? liveFrac(it, 0) : 0.4, true);
   } else {
-    drawDialArc(cx, cy, R, startFull, spanFull, it, ts, hashFrac(it.id), true);
+    drawDialArc(cx, cy, R, startFull, spanFull, it, ts, liveOn ? liveFrac(it, 0) : hashFrac(it.id), true);
   }
   drawLabel();
   ctx.restore();
@@ -751,7 +846,7 @@ function drawTile(it, W, H, ts) {
   if (it.kind === "media") text = SAMPLE_TRACK;
   else {
     const min = num(it.min, 0), max = num(it.max, 100), scale = num(it.scale, 1);
-    const frac = 0.25 + (it.id.charCodeAt(it.id.length - 1) % 45) / 100;
+    const frac = liveOn ? liveFrac(it, 0) : (0.25 + (it.id.charCodeAt(it.id.length - 1) % 45) / 100);
     const raw = (min + (max - min) * frac) * scale;
     text = formatValue(raw, num(it.dec, 0)) + (it.unit ? " " + it.unit : "");
   }
@@ -1094,7 +1189,8 @@ function clampPos(v) { return Math.min(1, Math.max(0, snap(v))); }
 function clampSize(v) { return Math.min(1, Math.max(0.02, snap(v))); }
 function snap(v) {
   if (!snapOn) return Math.round(v * 10000) / 10000;
-  return Math.round(v * 100) / 100;
+  const st = snapStep > 0 ? snapStep : 0.01;
+  return Math.round(Math.round(v / st) * st * 10000) / 10000;
 }
 
 document.getElementById("btnDup").onclick = () => {
@@ -1183,7 +1279,7 @@ window.addEventListener("mousemove", (ev) => {
   refreshPropsValues();
   draw();
 });
-window.addEventListener("mouseup", () => { drag = null; });
+window.addEventListener("mouseup", () => { if (drag) { drag = null; flushHist(); } });
 
 // обновляет только числовые поля геометрии, не перестраивая панель
 function refreshPropsValues() {
@@ -1198,9 +1294,16 @@ function refreshPropsValues() {
 window.addEventListener("keydown", (ev) => {
   const tag = (ev.target && ev.target.tagName) || "";
   if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
+  const mod = ev.ctrlKey || ev.metaKey;
+  if (mod && !ev.altKey) {
+    const k = (ev.key || "").toLowerCase();
+    if (k === "z" && !ev.shiftKey) { undo(); ev.preventDefault(); return; }
+    if (k === "y" || (k === "z" && ev.shiftKey)) { redo(); ev.preventDefault(); return; }
+  }
+  if (ev.key === " " && !mod) { setLive(!liveOn); ev.preventDefault(); return; }
   const it = selectedItem();
   if (!it) return;
-  const step = ev.shiftKey ? 0.05 : 0.01;
+  const step = ev.shiftKey ? snapStep * 5 : snapStep;
   if (ev.key === "Delete" || ev.key === "Backspace") { deleteSelected(); ev.preventDefault(); return; }
   if (ev.key.startsWith("Arrow")) {
     if (ev.key === "ArrowLeft") it.x = snap(it.x - step);
@@ -1214,6 +1317,8 @@ window.addEventListener("keydown", (ev) => {
 });
 
 // ---------- side panel actions ----------
+document.getElementById("btnUndo").onclick = undo;
+document.getElementById("btnRedo").onclick = redo;
 document.getElementById("btnWide").onclick = () => switchForm("wide");
 document.getElementById("btnNarrow").onclick = () => switchForm("narrow");
 function switchForm(key) {
@@ -1292,6 +1397,7 @@ document.getElementById("btnGraphAdd").onclick = () => {
   const sel = document.getElementById("graphSelect");
   sel.value = String(doc.graphs.length - 1);
   fillGraphFields(doc.graphs.length - 1);
+  touchHist();
   setStatus("График добавлен", "ok");
 };
 document.getElementById("btnGraphDel").onclick = () => {
@@ -1301,6 +1407,7 @@ document.getElementById("btnGraphDel").onclick = () => {
   doc.graphs.splice(idx, 1);
   sel.value = "0";
   refreshGraphSelect();
+  touchHist();
   setStatus("График удалён", "ok");
 };
 function bindGraphField(id, apply) {
@@ -1310,6 +1417,7 @@ function bindGraphField(id, apply) {
     const g = doc.graphs[idx];
     if (!g) return;
     apply(g, ev.target);
+    touchHist();
   });
 }
 bindGraphField("gName", (g, el) => { g.name = el.value; const sel = document.getElementById("graphSelect"); const opt = sel.options[sel.selectedIndex]; if (opt) opt.textContent = el.value || ("График " + (sel.selectedIndex + 1)); });
@@ -1324,7 +1432,7 @@ bindGraphField("gGrid", (g, el) => { g.grid = el.checked; });
 bindGraphField("gAuto", (g, el) => { g.autoScaleY = el.checked; });
 
 // global fields
-const bind = (id, evt, fn) => document.getElementById(id).addEventListener(evt, fn);
+const bind = (id, evt, fn) => document.getElementById(id).addEventListener(evt, (ev) => { fn(ev); touchHist(); });
 bind("pTheme", "input", (ev) => { doc.theme = ev.target.value; });
 bind("pFont", "input", (ev) => { doc.font = ev.target.value; });
 bind("pTextScale", "input", (ev) => { doc.textScale = Math.min(1.6, Math.max(0.7, num(ev.target.value, 1))); draw(); });
@@ -1333,6 +1441,8 @@ bind("pGrid", "change", (ev) => { gridOn = ev.target.checked; draw(); });
 bind("pSnap", "change", (ev) => { snapOn = ev.target.checked; });
 bind("pTicks", "change", (ev) => { doc.ticks = ev.target.checked; });
 bind("pDebug", "change", (ev) => { doc.debug = ev.target.checked; });
+bind("snapStep", "change", (ev) => { snapStep = Math.max(0.0001, num(ev.target.value, 0.01)); });
+document.getElementById("pLive").addEventListener("change", (ev) => { setLive(ev.target.checked); });
 bind("rOn", "change", (ev) => { doc.regen.on = ev.target.checked; });
 bind("rPlace", "change", (ev) => { doc.regen.place = ev.target.value; });
 bind("rX", "input", (ev) => { doc.regen.x = Math.min(1, Math.max(0, num(ev.target.value, 0))); });
@@ -1365,7 +1475,9 @@ document.getElementById("fileInput").addEventListener("change", (ev) => {
       document.getElementById("btnWide").classList.add("active");
       document.getElementById("btnNarrow").classList.remove("active");
       refreshAll();
-      setStatus("Загружен файл: " + file.name, "ok");
+      resetHist();
+      const ws = warnings();
+      setStatus("Загружен файл: " + file.name + (ws.length ? ". Замечания: " + ws.slice(0, 3).join("; ") + (ws.length > 3 ? " …" : "") : ""), "ok");
     } catch (e) {
       setStatus("Не удалось открыть файл: " + e.message, "err");
     }
@@ -1381,11 +1493,12 @@ document.getElementById("btnNew").onclick = () => {
   document.getElementById("btnWide").classList.add("active");
   document.getElementById("btnNarrow").classList.remove("active");
   refreshAll();
+  resetHist();
   setStatus("Создана стандартная раскладка", "ok");
 };
 
-function validate() {
-  const errors = [];
+function collectIssues() {
+  const errors = [], warnings = [];
   const checkForms = (forms, label) => {
     const wide = forms && forms.wide;
     if (!wide || !Array.isArray(wide.items) || !wide.items.length) errors.push(label + ": широкая форма пуста");
@@ -1397,7 +1510,7 @@ function validate() {
         if (it.kind !== "media") {
           if (!(num(it.max, 0) > num(it.min, 0))) errors.push(where + ": max должен быть больше min");
           if (!(num(it.w, 0) > 0 && num(it.h, 0) > 0)) errors.push(where + ": w и h должны быть больше 0");
-          if (!catById(it.pid) && it.pid !== "media_title") errors.push(where + ": неизвестный PID " + it.pid);
+          if (!catById(it.pid) && it.pid !== "media_title") warnings.push(where + ": неизвестный PID " + it.pid + " (останется как есть)");
         }
         if (num(it.x, 0) < 0 || num(it.y, 0) < 0 || num(it.x, 0) + num(it.w, 0) > 1.0001 || num(it.y, 0) + num(it.h, 0) > 1.0001) {
           errors.push(where + ": выходит за границы области 0…1");
@@ -1410,10 +1523,12 @@ function validate() {
   (doc.graphs || []).forEach((g, i) => {
     const pids = g.pids || [];
     if (pids.length < 2 || pids.length > 4) errors.push("График «" + (g.name || i + 1) + "»: нужно 2–4 датчика");
-    for (const p of pids) if (!catById(p)) errors.push("График «" + (g.name || i + 1) + "»: неизвестный PID " + p);
+    for (const p of pids) if (!catById(p)) warnings.push("График «" + (g.name || i + 1) + "»: неизвестный PID " + p);
   });
-  return errors;
+  return { errors, warnings };
 }
+function validate() { return collectIssues().errors; }
+function warnings() { return collectIssues().warnings; }
 
 function buildExportDoc() {
   // порядок ключей как в приложении
@@ -1434,7 +1549,8 @@ function buildExportDoc() {
 }
 
 document.getElementById("btnDownload").onclick = () => {
-  const errors = validate();
+  const issues = collectIssues();
+  const errors = issues.errors;
   if (errors.length) {
     setStatus("Проверьте: " + errors.slice(0, 3).join("; ") + (errors.length > 3 ? " …" : ""), "err");
     return;
@@ -1447,7 +1563,9 @@ document.getElementById("btnDownload").onclick = () => {
   document.body.appendChild(a);
   a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
-  setStatus("Файл aa-nav-layout.json скачан — перенесите его на телефон и импортируйте в настройках", "ok");
+  const ws = issues.warnings;
+  const base = "Файл aa-nav-layout.json скачан — перенесите его на телефон и импортируйте в настройках";
+  setStatus(ws.length ? base + ". Замечания: " + ws.slice(0, 3).join("; ") + (ws.length > 3 ? " …" : "") : base, "ok");
 };
 
 function refreshAll() {
@@ -1464,6 +1582,7 @@ window.addEventListener("resize", () => draw());
 // старт
 doc = normalizeDoc(buildDefaultDoc());
 refreshAll();
+resetHist();
 setStatus("Откройте aa-nav-layout.json с телефона или начните с «Новый»");
 </script>
 </body>

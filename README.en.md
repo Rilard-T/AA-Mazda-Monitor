@@ -104,12 +104,13 @@ Detailed description, a connection-error table and FAQ are in the [AA Mazda Moni
 
 ## AA Dash Nav (`nav`)
 
-The app for those who want their own layout. The screen consists of tabs: gauges and graphs. Position, size and look of elements are configured in the editor; wide and narrow screen areas can have different layouts.
+The app for those who want their own layout. The screen consists of tabs: gauges and graphs. Position, size and look of elements are configured in the editor; wide and narrow screen areas can have different layouts. You can also edit the layout on a PC in a browser — see "Layout editor on a PC" below.
 
 **Features**
 
 - **Gauges on the Android Auto screen** — round dials and separate values, layouts for wide and narrow screen shapes.
 - **Layout editor** — touch preview: drag, resize, align, grid and snapping, widget borders, add gauges, values and media.
+- **Layout editor on a PC** — [tools/nav-layout-editor.html](tools/nav-layout-editor.html): edit the layout and `aa-nav-layout.json` in a browser with no install, see below.
 - **Per-gauge setup** — sensor, scale maximum, red zone, dial size, labels and ticks; sensors can be copied to all forms with one command.
 - **Graphs** — separate tab screens with selected sensors and a graph name.
 - **Gauge themes** — 24 built-in themes and a flat look; font, ticks and a debug grid are switched in the editor.
