@@ -1,0 +1,1470 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AA Dash Nav — редактор раскладки</title>
+<style>
+  :root {
+    --bg: #0c111c;
+    --panel: #141b2b;
+    --panel2: #1b2438;
+    --line: #26324c;
+    --text: #e6ecff;
+    --muted: #93a2c4;
+    --accent: #3aa6ff;
+    --danger: #e05a4a;
+    --ok: #59c97a;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font: 13px/1.45 -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  header {
+    display: flex; align-items: center; gap: 14px;
+    padding: 10px 16px; background: var(--panel);
+    border-bottom: 1px solid var(--line); flex: 0 0 auto;
+  }
+  header .brand { font-size: 15px; font-weight: 700; white-space: nowrap; }
+  header .brand span { color: var(--muted); font-weight: 400; }
+  header .tools { display: flex; gap: 8px; align-items: center; margin-left: auto; }
+  button, select, input {
+    font: inherit; color: var(--text);
+  }
+  button {
+    background: var(--panel2); border: 1px solid var(--line);
+    border-radius: 8px; padding: 6px 12px; cursor: pointer;
+  }
+  button:hover { border-color: #3d537d; }
+  button.primary { background: var(--accent); color: #06121f; border-color: var(--accent); font-weight: 600; }
+  button.primary:hover { filter: brightness(1.08); }
+  button.danger { color: #ffb5ab; border-color: #5a2c26; }
+  button.small { padding: 3px 8px; font-size: 12px; }
+  button:disabled { opacity: .45; cursor: default; }
+  input[type=text], input[type=number], select {
+    width: 100%; background: #0e1524; border: 1px solid var(--line);
+    border-radius: 6px; padding: 4px 7px; outline: none;
+  }
+  input:focus, select:focus { border-color: var(--accent); }
+  input[type=checkbox] { accent-color: var(--accent); }
+  input[type=color] { width: 100%; height: 26px; padding: 0; background: none; border: 1px solid var(--line); border-radius: 6px; }
+  .status { color: var(--muted); font-size: 12px; max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .status.ok { color: var(--ok); }
+  .status.err { color: #ff9182; white-space: normal; }
+  main { flex: 1 1 auto; display: flex; min-height: 0; }
+  aside {
+    background: var(--panel); overflow-y: auto; flex: 0 0 auto; padding: 10px 12px 24px;
+  }
+  aside.left { width: 270px; border-right: 1px solid var(--line); }
+  aside.right { width: 290px; border-left: 1px solid var(--line); }
+  .section { margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+  .section:last-child { border-bottom: none; }
+  .stitle { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin-bottom: 7px; }
+  .row { display: flex; gap: 6px; align-items: center; }
+  .row > * { min-width: 0; }
+  .row + .row { margin-top: 6px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+  .seg { display: flex; gap: 6px; }
+  .seg button { flex: 1; }
+  .seg button.active { background: #1d3a5c; border-color: var(--accent); color: #cfe8ff; }
+  .itemlist { display: flex; flex-direction: column; gap: 4px; max-height: 190px; overflow-y: auto; margin-top: 6px; }
+  .itemrow {
+    display: flex; align-items: center; gap: 6px; padding: 4px 6px;
+    border: 1px solid var(--line); border-radius: 6px; background: #0e1524; cursor: pointer;
+    font-size: 12px; text-align: left; width: 100%; color: var(--text);
+  }
+  .itemrow:hover { border-color: #3d537d; }
+  .itemrow.active { border-color: var(--accent); background: #14253c; }
+  .itemrow .id { color: var(--muted); width: 34px; flex: 0 0 34px; overflow: hidden; text-overflow: ellipsis; }
+  .itemrow .lbl { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .itemrow .kd { color: var(--accent); font-size: 11px; }
+  .stage { flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .formbar {
+    display: flex; align-items: center; gap: 10px; padding: 8px 14px;
+    border-bottom: 1px solid var(--line); background: #101727; flex: 0 0 auto; flex-wrap: wrap;
+  }
+  .canvasWrap { flex: 1 1 auto; overflow: auto; padding: 16px; display: flex; align-items: flex-start; justify-content: center; }
+  #cv { display: block; background: #080c1c; border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 30px rgba(0,0,0,.35); }
+  .hint { color: var(--muted); font-size: 12px; padding: 0 16px 10px; }
+  .placeholder { color: var(--muted); padding: 14px 4px; font-size: 12px; }
+  .pgroup { margin-bottom: 12px; }
+  .pgroup .ptitle { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin-bottom: 6px; }
+  .field { margin-bottom: 6px; }
+  .field label { display: block; color: var(--muted); font-size: 11px; margin-bottom: 2px; }
+  .modalBack {
+    position: fixed; inset: 0; background: rgba(4,8,16,.72);
+    display: none; align-items: center; justify-content: center; z-index: 20;
+  }
+  .modalBack.open { display: flex; }
+  .modal {
+    width: 440px; max-width: 94vw; max-height: 78vh; background: var(--panel);
+    border: 1px solid var(--line); border-radius: 12px; display: flex; flex-direction: column; overflow: hidden;
+  }
+  .modal h3 { margin: 0; padding: 12px 14px; font-size: 14px; border-bottom: 1px solid var(--line); }
+  .modal .mbody { padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+  .modal .mlist { overflow-y: auto; max-height: 52vh; display: flex; flex-direction: column; gap: 4px; }
+  .modal .mrow { text-align: left; display: flex; gap: 8px; align-items: center; }
+  .modal .mrow .pid { color: var(--muted); width: 58px; flex: 0 0 58px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; }
+  .modal .mrow .nm { flex: 1; }
+  .modal .mrow .un { color: var(--muted); font-size: 12px; }
+  .modal .mfoot { padding: 10px 12px; border-top: 1px solid var(--line); display: flex; justify-content: flex-end; }
+  .toggles { display: flex; flex-direction: column; gap: 5px; }
+  .toggles label { display: flex; align-items: center; gap: 6px; color: var(--text); }
+  code.k { color: var(--accent); font-family: ui-monospace, Menlo, Consolas, monospace; }
+  @media (max-width: 1120px) {
+    aside.left { width: 225px; }
+    aside.right { width: 235px; }
+  }
+  @media (max-width: 840px) {
+    body { overflow: auto; }
+    main { flex-direction: column; }
+    aside.left, aside.right { width: auto; border: none; border-top: 1px solid var(--line); overflow: visible; }
+    .stage { order: -1; min-height: 280px; }
+    .itemlist { max-height: none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">AA Dash Nav <span>· редактор раскладки</span></div>
+  <div class="tools">
+    <span id="status" class="status"></span>
+    <button id="btnOpen">Открыть JSON</button>
+    <input type="file" id="fileInput" accept=".json,application/json,text/plain" hidden>
+    <button id="btnNew">Новый</button>
+    <button id="btnDownload" class="primary">Скачать JSON</button>
+  </div>
+</header>
+
+<main>
+  <aside class="left">
+    <div class="section">
+      <div class="stitle">Раскладка</div>
+      <select id="dashSelect"></select>
+      <div class="row" style="margin-top:6px">
+        <button class="small" id="btnDashAdd" style="flex:1">+ Добавить</button>
+        <button class="small" id="btnDashRename" style="flex:1">Переименовать</button>
+        <button class="small danger" id="btnDashDel">✕</button>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="stitle">Форма области</div>
+      <div class="seg">
+        <button id="btnWide" class="active">Широкая</button>
+        <button id="btnNarrow">Узкая</button>
+      </div>
+      <div class="grid2" style="margin-top:6px">
+        <div class="field"><label>Пропорция шир.</label><input type="number" id="aspectWide" step="0.01" value="2.27"></div>
+        <div class="field"><label>Пропорция узк.</label><input type="number" id="aspectNarrow" step="0.01" value="0.75"></div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="stitle">Язык подписей</div>
+      <div class="seg">
+        <button id="btnLangRu" class="active">Русский</button>
+        <button id="btnLangEn">English</button>
+      </div>
+      <div class="placeholder">Подписи и единицы для новых элементов и при смене датчика.</div>
+    </div>
+
+    <div class="section">
+      <div class="stitle">Элементы формы</div>
+      <div class="row">
+        <button class="small" id="btnAddGauge" style="flex:1">+ Прибор</button>
+        <button class="small" id="btnAddInfo" style="flex:1">+ Значение</button>
+        <button class="small" id="btnAddMedia" style="flex:1">+ Медиа</button>
+      </div>
+      <div class="itemlist" id="itemList"></div>
+    </div>
+
+    <div class="section">
+      <div class="stitle">Графики</div>
+      <select id="graphSelect"></select>
+      <div class="row" style="margin-top:6px">
+        <button class="small" id="btnGraphAdd" style="flex:1">+ Добавить график</button>
+        <button class="small danger" id="btnGraphDel">✕</button>
+      </div>
+      <div id="graphFields" style="margin-top:6px">
+        <div class="field"><label>Имя</label><input type="text" id="gName"></div>
+        <div class="field"><label>Датчики (через запятую, 2–4)</label><input type="text" id="gPids" placeholder="0d, 0c"></div>
+        <div class="grid2">
+          <div class="field"><label>Окно, мин</label><input type="number" id="gWindow" min="1" step="1"></div>
+          <div class="field"><label>Толщина</label><input type="number" id="gThick" step="0.5"></div>
+        </div>
+        <div class="field"><label>Цвета (#RRGGBB через запятую)</label><input type="text" id="gColors" placeholder="#3AA6FF, #FFBE3C"></div>
+        <div class="toggles">
+          <label><input type="checkbox" id="gGrid"> Сетка</label>
+          <label><input type="checkbox" id="gAuto"> Автомасштаб по Y</label>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="stitle">Вид и параметры</div>
+      <div class="field"><label>Тема (пусто — плоская)</label><input type="text" id="pTheme"></div>
+      <div class="field"><label>Шрифт (пусто — системный)</label><input type="text" id="pFont"></div>
+      <div class="grid2">
+        <div class="field"><label>Масштаб текста</label><input type="number" id="pTextScale" min="0.7" max="1.6" step="0.05"></div>
+        <div class="field"><label>narrowAspect</label><input type="number" id="pNarrowAspect" step="0.01"></div>
+      </div>
+      <div class="toggles">
+        <label><input type="checkbox" id="pGrid"> Сетка редактора</label>
+        <label><input type="checkbox" id="pSnap"> Привязка к шагу 0.01</label>
+        <label><input type="checkbox" id="pTicks"> Деления на циферблате</label>
+        <label><input type="checkbox" id="pDebug"> Отладочная сетка</label>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="stitle">Плашка прожига</div>
+      <div class="toggles">
+        <label><input type="checkbox" id="rOn"> Включена</label>
+      </div>
+      <div class="grid2" style="margin-top:6px">
+        <div class="field"><label>Место</label>
+          <select id="rPlace"><option value="header">шапка</option><option value="firstRow">первая строка</option></select>
+        </div>
+        <div class="field"><label>Сдвиг X (0…1)</label><input type="number" id="rX" min="0" max="1" step="0.05"></div>
+      </div>
+      <div class="field"><label>Размер (0.6…2.0)</label><input type="number" id="rScale" min="0.6" max="2" step="0.1"></div>
+      <div class="grid3">
+        <div class="field"><label>Фон</label><input type="color" id="rFill"></div>
+        <div class="field"><label>Текст</label><input type="color" id="rText"></div>
+        <div class="field"><label>Рамка</label><input type="color" id="rBorder"></div>
+      </div>
+    </div>
+  </aside>
+
+  <section class="stage">
+    <div class="formbar">
+      <span id="stageTitle" style="font-weight:600"></span>
+      <span style="color:var(--muted)" id="stageInfo"></span>
+    </div>
+    <div class="canvasWrap"><canvas id="cv"></canvas></div>
+    <div class="hint">Тяните элемент мышью, чтобы переместить. Уголок у выбранного элемента меняет размер. Стрелки — сдвиг, Delete — удалить. Координаты — доли области от 0 до 1.</div>
+  </section>
+
+  <aside class="right" id="props">
+    <div id="propsEmpty" class="placeholder">Выберите элемент в списке или на превью.</div>
+    <div id="propsBody" style="display:none">
+      <div class="pgroup">
+        <div class="ptitle">Элемент</div>
+        <div class="grid2">
+          <div class="field"><label>ID</label><input type="text" id="fId"></div>
+          <div class="field"><label>Вид</label>
+            <select id="fKind">
+              <option value="gauge">Прибор</option>
+              <option value="info">Значение</option>
+              <option value="media">Медиа</option>
+            </select>
+          </div>
+        </div>
+        <div class="field"><label>Датчик</label><select id="fPid"></select></div>
+        <div class="grid2">
+          <div class="field"><label>Подпись</label><input type="text" id="fLabel"></div>
+          <div class="field"><label>Единицы</label><input type="text" id="fUnit"></div>
+        </div>
+        <div class="grid2">
+          <div class="field"><label>Граница (редактор)</label>
+            <select id="fBorder"><option value="">—</option><option value="circle">circle</option><option value="square">square</option><option value="none">none</option></select>
+          </div>
+          <div class="field"><label>Шкала</label>
+            <select id="fDial">
+              <option value="">Полный круг</option>
+              <option value="half_left">Половина слева</option>
+              <option value="half_right">Половина справа</option>
+              <option value="half_dual">Двойная полушкала</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="pgroup">
+        <div class="ptitle">Шкала и значение</div>
+        <div class="grid2">
+          <div class="field"><label>min</label><input type="number" id="fMin" step="any"></div>
+          <div class="field"><label>max</label><input type="number" id="fMax" step="any"></div>
+          <div class="field"><label>scale</label><input type="number" id="fScale" step="any"></div>
+          <div class="field"><label>dec (знаков)</label><input type="number" id="fDec" step="1" min="0"></div>
+          <div class="field"><label>red (с 0 — выкл)</label><input type="number" id="fRed" step="any"></div>
+          <div class="field"><label>size (круг)</label><input type="number" id="fSize" step="0.05" min="0.3" max="2"></div>
+        </div>
+      </div>
+
+      <div class="pgroup" id="dualGroup" style="display:none">
+        <div class="ptitle">Второй датчик (полушкала)</div>
+        <div class="field"><label>Датчик 2</label><select id="fPid2"></select></div>
+        <div class="grid2">
+          <div class="field"><label>Подпись 2</label><input type="text" id="fLabel2"></div>
+          <div class="field"><label>Единицы 2</label><input type="text" id="fUnit2"></div>
+          <div class="field"><label>min2</label><input type="number" id="fMin2" step="any"></div>
+          <div class="field"><label>max2</label><input type="number" id="fMax2" step="any"></div>
+          <div class="field"><label>scale2</label><input type="number" id="fScale2" step="any"></div>
+          <div class="field"><label>red2</label><input type="number" id="fRed2" step="any"></div>
+        </div>
+      </div>
+
+      <div class="pgroup">
+        <div class="ptitle">Положение и размер (доли 0…1)</div>
+        <div class="grid2">
+          <div class="field"><label>x</label><input type="number" id="fX" step="0.01" min="0" max="1"></div>
+          <div class="field"><label>y</label><input type="number" id="fY" step="0.01" min="0" max="1"></div>
+          <div class="field"><label>w</label><input type="number" id="fW" step="0.01" min="0.02" max="1"></div>
+          <div class="field"><label>h</label><input type="number" id="fH" step="0.01" min="0.02" max="1"></div>
+        </div>
+      </div>
+
+      <div class="row">
+        <button id="btnDup" style="flex:1">Дублировать</button>
+        <button id="btnDel" class="danger" style="flex:1">Удалить</button>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<div class="modalBack" id="picker">
+  <div class="modal">
+    <h3 id="pickerTitle">Выберите датчик</h3>
+    <div class="mbody">
+      <input type="text" id="pickerSearch" placeholder="Поиск по имени или PID…">
+      <div class="mlist" id="pickerList"></div>
+    </div>
+    <div class="mfoot"><button id="pickerCancel">Отмена</button></div>
+  </div>
+</div>
+
+<script>
+"use strict";
+const CATALOG = [{"id":"05","name_en":"Coolant temperature","name_ru":"Температура ОЖ","short_en":"Coolant","short_ru":"ОЖ","unit_en":"°C","unit_ru":"°C","min":-40.0,"max":130.0},{"id":"0c","name_en":"Engine speed","name_ru":"Обороты двигателя","short_en":"RPM","short_ru":"Обороты","unit_en":"rpm","unit_ru":"об/мин","min":0.0,"max":5500.0},{"id":"0d","name_en":"Speed","name_ru":"Скорость","short_en":"Speed","short_ru":"Скорость","unit_en":"km/h","unit_ru":"км/ч","min":0.0,"max":240.0},{"id":"04","name_en":"Engine load","name_ru":"Нагрузка двигателя","short_en":"Load","short_ru":"Нагрузка","unit_en":"%","unit_ru":"%","min":0.0,"max":100.0},{"id":"23","name_en":"Rail pressure","name_ru":"Давление в рампе","short_en":"Rail","short_ru":"Рампа","unit_en":"MPa","unit_ru":"МПа","min":0.0,"max":200.0},{"id":"0b","name_en":"Intake pressure (absolute)","name_ru":"Давление во впуске абс","short_en":"Intake","short_ru":"Впуск","unit_en":"kPa","unit_ru":"кПа","min":0.0,"max":255.0},{"id":"33","name_en":"Barometric pressure","name_ru":"Атмосферное давление","short_en":"Baro","short_ru":"Атм","unit_en":"kPa","unit_ru":"кПа","min":0.0,"max":120.0},{"id":"70","name_en":"Boost (gauge)","name_ru":"Наддув избыточный","short_en":"Boost","short_ru":"Наддув","unit_en":"bar","unit_ru":"бар","min":-1.0,"max":2.0},{"id":"10","name_en":"Air flow","name_ru":"Расход воздуха","short_en":"MAF","short_ru":"MAF","unit_en":"g/s","unit_ru":"г/с","min":0.0,"max":300.0},{"id":"0f","name_en":"Intake air temperature","name_ru":"Температура воздуха на впуске","short_en":"IAT","short_ru":"IAT","unit_en":"°C","unit_ru":"°C","min":-40.0,"max":100.0},{"id":"5c","name_en":"Engine oil temperature","name_ru":"Температура масла двигателя","short_en":"Oil","short_ru":"Масло","unit_en":"°C","unit_ru":"°C","min":-40.0,"max":150.0},{"id":"2f","name_en":"Fuel level","name_ru":"Уровень топлива","short_en":"Fuel","short_ru":"Топливо","unit_en":"%","unit_ru":"%","min":0.0,"max":100.0},{"id":"42","name_en":"System voltage","name_ru":"Напряжение бортсети","short_en":"Battery","short_ru":"АКБ","unit_en":"V","unit_ru":"В","min":8.0,"max":16.0},{"id":"7a","name_en":"Particulate filter differential pressure","name_ru":"Перепад давления на сажевом","short_en":"DPF dP","short_ru":"DPF dP","unit_en":"kPa","unit_ru":"кПа","min":0.0,"max":50.0},{"id":"ff9001","name_en":"DPF regeneration counter","name_ru":"Счётчик регенераций DPF","short_en":"Regen","short_ru":"Регенер","unit_en":"","unit_ru":"","min":0.0,"max":10000.0},{"id":"ff9002","name_en":"Distance since the last regeneration","name_ru":"Пробег после прожига","short_en":"Regen dist","short_ru":"Пробег прож","unit_en":"km","unit_ru":"км","min":0.0,"max":1500.0},{"id":"ff9003","name_en":"Soot accumulation","name_ru":"Накопление сажи","short_en":"Soot","short_ru":"Сажа","unit_en":"g/L","unit_ru":"г/л","min":0.0,"max":10.0},{"id":"ff9004","name_en":"Soot generation","name_ru":"Генерация сажи","short_en":"Soot gen","short_ru":"Ген сажи","unit_en":"g/L","unit_ru":"г/л","min":0.0,"max":10.0},{"id":"ff9006","name_en":"DPF regeneration status","name_ru":"Статус прожига сажевого","short_en":"Regen","short_ru":"Прожиг","unit_en":"","unit_ru":"","min":0.0,"max":2.0},{"id":"ff9005","name_en":"Transmission oil temperature","name_ru":"Температура масла АКПП","short_en":"Transm","short_ru":"АКПП","unit_en":"°C","unit_ru":"°C","min":-40.0,"max":150.0},{"id":"ff9015","name_en":"DPF PM accumulation desired","name_ru":"Целевое накопление сажи","short_en":"Soot target","short_ru":"Сажа цель","unit_en":"g/L","unit_ru":"г/л","min":0.0,"max":10.0},{"id":"ff9016","name_en":"DPF differential pressure","name_ru":"Перепад давления на DPF","short_en":"DPF dP","short_ru":"Перепад DPF","unit_en":"kPa","unit_ru":"кПа","min":-20.0,"max":50.0},{"id":"ff9017","name_en":"EGR A valve position","name_ru":"Положение клапана EGR A","short_en":"EGR A","short_ru":"EGR A","unit_en":"%","unit_ru":"%","min":0.0,"max":100.0},{"id":"ff9018","name_en":"EGR B valve position","name_ru":"Положение клапана EGR B","short_en":"EGR B","short_ru":"EGR B","unit_en":"%","unit_ru":"%","min":0.0,"max":100.0},{"id":"ff9019","name_en":"Intake shutter position","name_ru":"Положение заслонки впуска","short_en":"Shutter","short_ru":"Заслонка","unit_en":"%","unit_ru":"%","min":0.0,"max":100.0},{"id":"ff901a","name_en":"Total distance (ECU)","name_ru":"Пробег по счётчику блока","short_en":"Odometer","short_ru":"Пробег","unit_en":"km","unit_ru":"км","min":0.0,"max":1000000.0},{"id":"ff901b","name_en":"Battery state of charge","name_ru":"Заряд аккумулятора (оценка)","short_en":"Battery","short_ru":"Заряд АКБ","unit_en":"%","unit_ru":"%","min":0.0,"max":100.0},{"id":"ff9010","name_en":"Particulate filter fill percentage","name_ru":"Заполнение сажевого в процентах","short_en":"DPF %","short_ru":"DPF %","unit_en":"%","unit_ru":"%","min":0.0,"max":100.0},{"id":"ff9011","name_en":"Interval between regenerations, last","name_ru":"Интервал между прожигами последний","short_en":"Interval","short_ru":"Интервал","unit_en":"km","unit_ru":"км","min":0.0,"max":1500.0},{"id":"ff9012","name_en":"Interval between regenerations, average","name_ru":"Интервал между прожигами средний","short_en":"Avg interval","short_ru":"Инт сред","unit_en":"km","unit_ru":"км","min":0.0,"max":1500.0},{"id":"ff9013","name_en":"Soot before the last regeneration (exp.)","name_ru":"Сажа перед прожигом последняя (эксп.)","short_en":"Soot before","short_ru":"Сажа до прож","unit_en":"g/L","unit_ru":"г/л","min":0.0,"max":10.0},{"id":"ff9014","name_en":"Soot maximum since the last regeneration (exp.)","name_ru":"Сажа максимум с прошлого прожига (эксп.)","short_en":"Soot max","short_ru":"Сажа макс","unit_en":"g/L","unit_ru":"г/л","min":0.0,"max":10.0}];
+const MEDIA_DEFAULT = { id: "media_title", short_en: "Track", short_ru: "Трек", unit_en: "", unit_ru: "", min: 0, max: 1 };
+
+const canvas = document.getElementById("cv");
+const ctx = canvas.getContext("2d");
+const statusEl = document.getElementById("status");
+
+let doc = null;
+let activeDash = -1;   // -1 — основная раскладка, 0.. — dashes
+let activeForm = "wide";
+let selectedId = null;
+let gridOn = true, snapOn = true;
+let labelLang = "ru";
+let aspectWide = 2.27, aspectNarrow = 0.75;
+let drag = null;
+
+// ---------- helpers ----------
+function defaultRegen() {
+  return { on: true, place: "header", x: 0, scale: 1, fill: (0xB4281E0A | 0), text: (0xFFFFE6B4 | 0), border: (0xDCFFBE3C | 0) };
+}
+
+function setStatus(text, cls) {
+  statusEl.textContent = text || "";
+  statusEl.className = "status" + (cls ? " " + cls : "");
+}
+
+function deepCopy(o) { return JSON.parse(JSON.stringify(o)); }
+
+function catById(pid) { return CATALOG.find(c => c.id === pid) || null; }
+
+function shortOf(pid, lang) {
+  if (pid === "media_title") return lang === "ru" ? MEDIA_DEFAULT.short_ru : MEDIA_DEFAULT.short_en;
+  const c = catById(pid);
+  if (!c) return pid;
+  return lang === "ru" ? (c.short_ru || c.name_ru || pid) : (c.short_en || c.name_en || pid);
+}
+function unitOf(pid, lang) {
+  const c = catById(pid);
+  if (!c) return "";
+  return lang === "ru" ? (c.unit_ru || "") : (c.unit_en || "");
+}
+
+function normalizeDoc(raw) {
+  if (!raw || typeof raw !== "object") throw new Error("Файл не является JSON-объектом");
+  if (!raw.forms || !raw.forms.wide || !Array.isArray(raw.forms.wide.items)) {
+    throw new Error("Нет широкой формы (forms.wide.items)");
+  }
+  const d = {
+    v: 2,
+    narrowAspect: num(raw.narrowAspect, 1.15),
+    forms: raw.forms,
+    graphs: Array.isArray(raw.graphs) ? raw.graphs : [],
+    theme: typeof raw.theme === "string" ? raw.theme : "",
+    font: typeof raw.font === "string" ? raw.font : "",
+    ticks: raw.ticks !== false,
+    debug: raw.debug === true,
+    textScale: num(raw.textScale, 1),
+    regen: Object.assign(defaultRegen(), raw.regen || {})
+  };
+  if (!d.forms.narrow) d.forms.narrow = { items: [] };
+  if (Array.isArray(raw.dashes) && raw.dashes.length) {
+    d.dashes = raw.dashes.filter(x => x && x.forms && x.forms.wide).map((x, i) => ({
+      id: typeof x.id === "string" ? x.id : "d" + (i + 1),
+      name: typeof x.name === "string" ? x.name : "Приборы " + (i + 2),
+      forms: x.forms
+    }));
+  }
+  for (const key of Object.keys(d.forms)) {
+    if (!d.forms[key] || !Array.isArray(d.forms[key].items)) d.forms[key] = { items: [] };
+  }
+  for (const dash of (d.dashes || [])) {
+    for (const key of Object.keys(dash.forms)) {
+      if (!dash.forms[key] || !Array.isArray(dash.forms[key].items)) dash.forms[key] = { items: [] };
+    }
+  }
+  return d;
+}
+
+function num(v, def) {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : def;
+}
+
+function makeGauge(id, pid, x, y, w, h, size) {
+  const it = { id, kind: "gauge", pid, label: "", unit: "", min: 0, max: 100, scale: 1, dec: 0, x, y, w, h, size: size || 0.95, red: 0, border: "circle", dialStyle: "" };
+  applyPid(it, pid);
+  return it;
+}
+function makeInfo(id, pid, x, y, w, h) {
+  const it = { id, kind: "info", pid, label: "", unit: "", min: 0, max: 1, scale: 1, dec: 0, x, y, w, h, size: 1, red: 0, border: "square" };
+  applyPid(it, pid);
+  return it;
+}
+
+function applyPid(it, pid) {
+  it.pid = pid;
+  if (pid === "media_title") {
+    it.label = shortOf(pid, labelLang);
+    it.unit = "";
+    return;
+  }
+  const c = catById(pid);
+  if (!c) return;
+  it.label = shortOf(pid, labelLang);
+  const rpm = pid === "0c";
+  if (rpm && it.kind === "gauge") {
+    it.unit = "x1000"; it.min = 0; it.max = 8; it.scale = 0.001; it.dec = 0; it.red = 6;
+  } else {
+    it.unit = unitOf(pid, labelLang);
+    it.min = c.min; it.max = c.max; it.scale = 1;
+    it.dec = c.max <= 10 ? 2 : 0;
+    it.red = 0;
+  }
+}
+
+function buildDefaultDoc() {
+  const third = 1 / 3, fourth = 0.25, footer = 0.16, gh = 1 - footer;
+  const wide = {
+    items: [
+      makeGauge("g0", "0d", 0, 0, third, gh, 0.95),
+      makeGauge("g1", "0c", third, 0, third, gh, 1.0),
+      makeGauge("g2", "05", 2 * third, 0, third, gh, 0.95),
+      Object.assign(makeInfo("i0", "ff9010", 0, gh, fourth, footer), { label: "DPF", max: 1, scale: 1 }),
+      makeInfo("i1", "ff9003", fourth, gh, fourth, footer),
+      makeInfo("i2", "ff9005", 2 * fourth, gh, fourth, footer),
+      makeInfo("i3", "ff9002", 3 * fourth, gh, fourth, footer)
+    ]
+  };
+  const row = 1 / 7;
+  const narrowItems = [];
+  const pids = ["0d", "0c", "05", "ff9010", "ff9003", "ff9005", "ff9002"];
+  pids.forEach((pid, i) => {
+    const it = makeInfo("i" + i, pid, 0, i * row, 1, row);
+    if (pid === "ff9010") { it.label = "DPF"; it.max = 1; it.scale = 1; }
+    narrowItems.push(it);
+  });
+  return {
+    v: 2, narrowAspect: 1.15,
+    forms: { wide, narrow: { items: narrowItems } },
+    graphs: [], theme: "", font: "", ticks: true, debug: false, textScale: 1, regen: defaultRegen()
+  };
+}
+
+function getForms() {
+  if (activeDash < 0) return doc.forms;
+  return doc.dashes[activeDash] ? doc.dashes[activeDash].forms : doc.forms;
+}
+function getItems() {
+  const f = getForms();
+  if (!f[activeForm]) f[activeForm] = { items: [] };
+  if (!Array.isArray(f[activeForm].items)) f[activeForm].items = [];
+  return f[activeForm].items;
+}
+function currentAspect() { return activeForm === "wide" ? aspectWide : aspectNarrow; }
+function selectedItem() {
+  if (!selectedId) return null;
+  return getItems().find(it => it.id === selectedId) || null;
+}
+
+// ---------- draw ----------
+const SAMPLE_TRACK = "Artist — Track title";
+
+function hashFrac(id) {
+  let h = 0;
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
+  return 0.25 + (h % 400) / 1000;
+}
+
+function formatValue(v, dec) {
+  if (v === null || v === undefined || !Number.isFinite(v)) return "--";
+  if (dec === 0) return String(Math.round(v));
+  const k = Math.round(v * 100);
+  const sign = k < 0 ? "-" : "";
+  const a = Math.abs(k);
+  return sign + Math.floor(a / 100) + "," + String(a % 100).padStart(2, "0");
+}
+
+function gaugeFmt(v, max) {
+  if (max <= 10) {
+    const k = Math.round(v * 10);
+    const sign = k < 0 ? "-" : "";
+    const a = Math.abs(k);
+    return sign + Math.floor(a / 10) + "," + (a % 10);
+  }
+  return String(Math.round(v));
+}
+
+function rrect(c, x, y, w, h, r) {
+  r = Math.min(r, w / 2, h / 2);
+  c.beginPath();
+  c.moveTo(x + r, y);
+  c.lineTo(x + w - r, y);
+  c.quadraticCurveTo(x + w, y, x + w, y + r);
+  c.lineTo(x + w, y + h - r);
+  c.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  c.lineTo(x + r, y + h);
+  c.quadraticCurveTo(x, y + h, x, y + h - r);
+  c.lineTo(x, y + r);
+  c.quadraticCurveTo(x, y, x + r, y);
+  c.closePath();
+}
+
+function resizeCanvas() {
+  const wrap = canvas.parentElement;
+  const availW = Math.max(200, wrap.clientWidth - 34);
+  const availH = Math.max(140, wrap.clientHeight - 34);
+  const asp = currentAspect();
+  let cssW = availW, cssH = cssW / asp;
+  if (cssH > availH) { cssH = availH; cssW = cssH * asp; }
+  cssW = Math.max(160, cssW);
+  canvas.style.width = cssW + "px";
+  canvas.style.height = cssH + "px";
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.round(cssW * dpr);
+  canvas.height = Math.round(cssH * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { W: cssW, H: cssH };
+}
+
+let viewW = 300, viewH = 200;
+
+function draw() {
+  if (!doc) return;
+  const dims = resizeCanvas();
+  viewW = dims.W; viewH = dims.H;
+  const W = viewW, H = viewH;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = "#080c1c";
+  ctx.fillRect(0, 0, W, H);
+
+  if (gridOn) {
+    ctx.save();
+    ctx.strokeStyle = "rgba(90,120,180,0.18)";
+    ctx.lineWidth = 1;
+    for (let i = 1; i < 20; i++) {
+      const x = Math.round(W * i / 20) + 0.5;
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+    }
+    for (let i = 1; i < 20; i++) {
+      const y = Math.round(H * i / 20) + 0.5;
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  const ts = num(doc.textScale, 1);
+  for (const it of getItems()) {
+    if (it.kind === "gauge") drawGauge(it, W, H, ts);
+    else drawTile(it, W, H, ts);
+  }
+
+  const sel = selectedItem();
+  if (sel) drawSelection(sel, W, H);
+
+  const stageTitle = document.getElementById("stageTitle");
+  const stageInfo = document.getElementById("stageInfo");
+  if (stageTitle) {
+    const dn = activeDash < 0 ? "Приборы (основная)" : (doc.dashes[activeDash] ? doc.dashes[activeDash].name : "");
+    stageTitle.textContent = dn + " · " + (activeForm === "wide" ? "широкая форма" : "узкая форма");
+    stageInfo.textContent = "элементов: " + getItems().length + " · пропорция " + currentAspect().toFixed(2);
+  }
+}
+
+function drawGauge(it, W, H, ts) {
+  const x = it.x * W, y = it.y * H, w = it.w * W, h = it.h * H;
+  const cx = x + w / 2, cy = y + h / 2;
+  const R = Math.max(4, Math.min(w, h) / 2 * Math.max(0.1, num(it.size, 0.9)));
+  const style = it.dialStyle || "";
+  const startFull = Math.PI * 1.25, spanFull = Math.PI * 1.5;
+
+  ctx.save();
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  const labelSize = Math.max(8, Math.min(R * 0.13, w / 17)) * ts;
+  const gap = (cy - R) - y;
+  const labelY = gap > labelSize * 1.15 ? y + gap / 2 : cy - R * 0.72;
+  const drawLabel = () => {
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#aab9dc";
+    ctx.font = "600 " + labelSize + "px system-ui, sans-serif";
+    ctx.fillText(it.label || "", cx, labelY);
+  };
+
+  if (style === "half_dual") {
+    const startL = Math.PI / 2, spanL = Math.PI;
+    const startR = -Math.PI / 2, spanR = Math.PI;
+    drawDialArc(cx, cy, R, startL, spanL, it, ts, 0.35, true);
+    ctx.fillStyle = "#aab9dc";
+    ctx.font = "600 " + Math.max(7, labelSize * 0.78) + "px system-ui, sans-serif";
+    ctx.textAlign = "right";
+    ctx.fillText(it.label || "", cx - R * 0.08, cy + R + labelSize * 0.55);
+    ctx.textAlign = "left";
+    ctx.fillText(it.label2 || "", cx + R * 0.08, cy + R + labelSize * 0.55);
+    ctx.restore();
+    drawDialArc(cx, cy, R, startR, spanR, {
+      min: num(it.min2, 0), max: num(it.max2, 100), scale: num(it.scale2, 1), red: num(it.red2, 0), dec: it.dec || 0
+    }, ts, 0.5, false);
+    return;
+  }
+
+  if (style === "half_left") {
+    drawDialArc(cx, cy, R, Math.PI / 2, Math.PI, it, ts, 0.4, true);
+  } else if (style === "half_right") {
+    drawDialArc(cx, cy, R, -Math.PI / 2, Math.PI, it, ts, 0.4, true);
+  } else {
+    drawDialArc(cx, cy, R, startFull, spanFull, it, ts, hashFrac(it.id), true);
+  }
+  drawLabel();
+  ctx.restore();
+}
+
+function drawDialArc(cx, cy, R, start, span, it, ts, frac, housing) {
+  const min = num(it.min, 0), max = num(it.max, 100);
+  const scale = num(it.scale, 1), dec = num(it.dec, 0), red = num(it.red || 0, 0);
+  if (housing) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, R, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(11,18,34,0.92)";
+    ctx.fill();
+    ctx.lineWidth = Math.max(1, R * 0.035);
+    ctx.strokeStyle = "#243252";
+    ctx.stroke();
+  }
+  // дорожка шкалы
+  ctx.beginPath();
+  ctx.arc(cx, cy, R * 0.8, start, start + span);
+  ctx.strokeStyle = "#2a3d63";
+  ctx.lineWidth = Math.max(1.5, R * 0.075);
+  ctx.lineCap = "butt";
+  ctx.stroke();
+  // красная зона
+  if (max > min && red > min && red < max) {
+    const a0 = start + span * ((red - min) / (max - min));
+    ctx.beginPath();
+    ctx.arc(cx, cy, R * 0.8, a0, start + span);
+    ctx.strokeStyle = "#d9483b";
+    ctx.lineWidth = Math.max(1.5, R * 0.075);
+    ctx.stroke();
+  }
+  // деления и числа
+  if (R > 28) {
+    ctx.save();
+    ctx.fillStyle = "#c7d4f2";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = Math.max(7, R * 0.15) + "px system-ui, sans-serif";
+    const n = 4;
+    for (let i = 0; i <= n; i++) {
+      const a = start + span * (i / n);
+      const rr = R * 0.70;
+      const v = min + (max - min) * (i / n);
+      ctx.fillText(gaugeFmt(v, max), cx + Math.cos(a) * rr, cy + Math.sin(a) * rr);
+    }
+    ctx.restore();
+  }
+  // стрелка
+  const a = start + span * frac;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy);
+  ctx.lineTo(cx + Math.cos(a) * R * 0.72, cy + Math.sin(a) * R * 0.72);
+  ctx.strokeStyle = "#3aa6ff";
+  ctx.lineWidth = Math.max(1.5, R * 0.04);
+  ctx.lineCap = "round";
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(cx, cy, Math.max(2, R * 0.06), 0, Math.PI * 2);
+  ctx.fillStyle = "#3aa6ff";
+  ctx.fill();
+  // значение под центром
+  ctx.save();
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = "#0b1222";
+  ctx.beginPath();
+  ctx.ellipse(cx, cy + R * 0.34, R * 0.34, R * 0.17, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "700 " + Math.max(9, R * 0.21) + "px system-ui, sans-serif";
+  const val = min + (max - min) * frac;
+  ctx.fillText(gaugeFmt(val, max), cx, cy + R * 0.34);
+  ctx.restore();
+}
+
+function drawTile(it, W, H, ts) {
+  const x = it.x * W, y = it.y * H, w = it.w * W, h = it.h * H;
+  ctx.save();
+  const border = it.border === undefined ? "" : it.border;
+  if (border !== "none") {
+    rrect(ctx, x + 1, y + 1, Math.max(1, w - 2), Math.max(1, h - 2), Math.min(10, w * 0.06));
+    ctx.fillStyle = "rgba(13,20,38,0.85)";
+    ctx.fill();
+    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = border === "square" ? "#2f4268" : "#243252";
+    if (border === "circle") ctx.strokeStyle = "#243252";
+    ctx.stroke();
+  }
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  const lSize = Math.min(h * 0.26, w / 7) * ts;
+  ctx.font = Math.max(7, lSize) + "px system-ui, sans-serif";
+  ctx.fillStyle = "#aab9dc";
+  ctx.fillText(it.label || "", x + w / 2, y + h * 0.36);
+  const vSize = Math.min(h * 0.38, w / 6) * ts;
+  ctx.font = "700 " + Math.max(8, vSize) + "px system-ui, sans-serif";
+  ctx.fillStyle = "#ffffff";
+  let text;
+  if (it.kind === "media") text = SAMPLE_TRACK;
+  else {
+    const min = num(it.min, 0), max = num(it.max, 100), scale = num(it.scale, 1);
+    const frac = 0.25 + (it.id.charCodeAt(it.id.length - 1) % 45) / 100;
+    const raw = (min + (max - min) * frac) * scale;
+    text = formatValue(raw, num(it.dec, 0)) + (it.unit ? " " + it.unit : "");
+  }
+  ctx.fillText(text, x + w / 2, y + h * 0.8);
+  ctx.restore();
+}
+
+function drawSelection(it, W, H) {
+  const x = it.x * W, y = it.y * H, w = it.w * W, h = it.h * H;
+  ctx.save();
+  ctx.strokeStyle = "#3aa6ff";
+  ctx.lineWidth = 1.6;
+  ctx.setLineDash([5, 4]);
+  ctx.strokeRect(x, y, w, h);
+  ctx.setLineDash([]);
+  const hs = 9;
+  ctx.fillStyle = "#3aa6ff";
+  ctx.strokeStyle = "#06121f";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.rect(x + w - hs / 2, y + h - hs / 2, hs, hs);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+// ---------- lists and selects ----------
+function refreshDashSelect() {
+  const sel = document.getElementById("dashSelect");
+  sel.innerHTML = "";
+  const main = document.createElement("option");
+  main.value = "-1";
+  main.textContent = "Приборы (основная)";
+  sel.appendChild(main);
+  (doc.dashes || []).forEach((d, i) => {
+    const o = document.createElement("option");
+    o.value = String(i);
+    o.textContent = d.name || ("Приборы " + (i + 2));
+    sel.appendChild(o);
+  });
+  sel.value = String(activeDash);
+  const isMain = activeDash < 0;
+  document.getElementById("btnDashRename").disabled = isMain;
+  document.getElementById("btnDashDel").disabled = isMain;
+}
+
+function refreshItemList() {
+  const list = document.getElementById("itemList");
+  list.innerHTML = "";
+  const items = getItems();
+  if (!items.length) {
+    const ph = document.createElement("div");
+    ph.className = "placeholder";
+    ph.textContent = "В этой форме пока нет элементов.";
+    list.appendChild(ph);
+    return;
+  }
+  const kindName = { gauge: "прибор", info: "значение", media: "медиа" };
+  for (const it of items) {
+    const row = document.createElement("button");
+    row.className = "itemrow" + (it.id === selectedId ? " active" : "");
+    row.innerHTML = '<span class="id"></span><span class="lbl"></span><span class="kd"></span>';
+    row.querySelector(".id").textContent = it.id;
+    row.querySelector(".lbl").textContent = it.label || "(без подписи)";
+    row.querySelector(".kd").textContent = kindName[it.kind] || it.kind;
+    row.onclick = () => { selectedId = it.id; refreshItemList(); refreshProps(); draw(); };
+    list.appendChild(row);
+  }
+}
+
+function refreshGraphSelect() {
+  const sel = document.getElementById("graphSelect");
+  sel.innerHTML = "";
+  const has = (doc.graphs || []).length > 0;
+  if (!has) {
+    const o = document.createElement("option");
+    o.value = ""; o.textContent = "— нет графиков —";
+    sel.appendChild(o);
+  }
+  (doc.graphs || []).forEach((g, i) => {
+    const o = document.createElement("option");
+    o.value = String(i);
+    o.textContent = g.name || ("График " + (i + 1));
+    sel.appendChild(o);
+  });
+  document.getElementById("btnGraphDel").disabled = !has;
+  document.getElementById("graphFields").style.display = has ? "" : "none";
+  if (has) {
+    const idx = Math.min(Math.max(0, Number(sel.value) || 0), doc.graphs.length - 1);
+    sel.value = String(idx);
+    fillGraphFields(idx);
+  }
+}
+
+function graphHexes(g) {
+  return (g.colors || []).map(c => intToHex(c).slice(1)).join(", ");
+}
+function fillGraphFields(idx) {
+  const g = doc.graphs[idx];
+  if (!g) return;
+  document.getElementById("gName").value = g.name || "";
+  document.getElementById("gPids").value = (g.pids || []).join(", ");
+  document.getElementById("gWindow").value = g.window || 5;
+  document.getElementById("gThick").value = g.thickness || 3;
+  document.getElementById("gColors").value = graphHexes(g);
+  document.getElementById("gGrid").checked = g.grid !== false;
+  document.getElementById("gAuto").checked = g.autoScaleY !== false;
+}
+
+function refreshGlobalFields() {
+  document.getElementById("pTheme").value = doc.theme || "";
+  document.getElementById("pFont").value = doc.font || "";
+  document.getElementById("pTextScale").value = doc.textScale || 1;
+  document.getElementById("pNarrowAspect").value = doc.narrowAspect || 1.15;
+  document.getElementById("pGrid").checked = gridOn;
+  document.getElementById("pSnap").checked = snapOn;
+  document.getElementById("pTicks").checked = doc.ticks !== false;
+  document.getElementById("pDebug").checked = doc.debug === true;
+  const r = doc.regen || defaultRegen();
+  document.getElementById("rOn").checked = r.on !== false;
+  document.getElementById("rPlace").value = r.place === "firstRow" ? "firstRow" : "header";
+  document.getElementById("rX").value = r.x || 0;
+  document.getElementById("rScale").value = r.scale || 1;
+  document.getElementById("rFill").value = intToHex(r.fill).slice(1).toLowerCase();
+  document.getElementById("rText").value = intToHex(r.text).slice(1).toLowerCase();
+  document.getElementById("rBorder").value = intToHex(r.border).slice(1).toLowerCase();
+}
+
+function openPicker(kind) {
+  const modal = document.getElementById("picker");
+  const list = document.getElementById("pickerList");
+  const search = document.getElementById("pickerSearch");
+  const title = document.getElementById("pickerTitle");
+  title.textContent = kind === "gauge" ? "Датчик для прибора" : kind === "info" ? "Датчик для значения" : "Медиа";
+  search.value = "";
+  const entries = CATALOG.slice();
+  if (kind !== "media") entries.unshift({ id: "media_title", short_ru: "Трек", short_en: "Track", unit_ru: "", unit_en: "", min: 0, max: 1 });
+  function render() {
+    const q = search.value.trim().toLowerCase();
+    list.innerHTML = "";
+    const filtered = entries.filter(c => {
+      if (!q) return kind !== "media" ? c.id !== "media_title" : true;
+      return (c.id + " " + (c.short_ru || "") + " " + (c.short_en || "") + " " + (c.name_ru || "") + " " + (c.name_en || "")).toLowerCase().includes(q);
+    });
+    for (const c of filtered) {
+      const b = document.createElement("button");
+      b.className = "mrow";
+      const un = labelLang === "ru" ? (c.unit_ru || "") : (c.unit_en || "");
+      b.innerHTML = '<span class="pid"></span><span class="nm"></span><span class="un"></span>';
+      b.querySelector(".pid").textContent = c.id;
+      b.querySelector(".nm").textContent = labelLang === "ru" ? (c.short_ru || c.name_ru || c.id) : (c.short_en || c.name_en || c.id);
+      b.querySelector(".un").textContent = un;
+      b.onclick = () => {
+        closePicker();
+        addItem(kind, c.id);
+      };
+      list.appendChild(b);
+    }
+    if (!filtered.length) list.innerHTML = '<div class="placeholder">Ничего не найдено.</div>';
+  }
+  search.oninput = render;
+  render();
+  modal.classList.add("open");
+  setTimeout(() => search.focus(), 30);
+}
+function closePicker() { document.getElementById("picker").classList.remove("open"); }
+
+function uniqueId(prefix, pool) {
+  const used = new Set();
+  for (const f of Object.values(pool || {})) for (const it of (f.items || [])) used.add(it.id);
+  let n = 0;
+  while (used.has(prefix + n)) n++;
+  return prefix + n;
+}
+function allFormsNow() {
+  return { main: getForms() };
+}
+
+function addItem(kind, pid) {
+  const items = getItems();
+  const forms = getForms();
+  let it;
+  if (kind === "gauge") {
+    const id = uniqueId("g", forms);
+    it = makeGauge(id, pid, 0.35, 0.2, 0.3, 0.5, 0.9);
+  } else if (kind === "info") {
+    const id = uniqueId("i", forms);
+    it = makeInfo(id, pid, 0.35, 0.42, 0.3, 0.16);
+  } else {
+    it = {
+      id: uniqueId("m", forms), kind: "media", pid: "media_title",
+      label: shortOf("media_title", labelLang), unit: "", min: 0, max: 1, scale: 1, dec: 0,
+      x: 0.375, y: 0.42, w: 0.25, h: 0.16, size: 1, red: 0, border: "square"
+    };
+  }
+  items.push(it);
+  selectedId = it.id;
+  refreshItemList(); refreshProps(); draw();
+  setStatus("Добавлен элемент " + it.id + " (" + (it.label || pid) + ")", "ok");
+}
+
+// ---------- properties ----------
+function fillPidSelect(sel, currentPid) {
+  sel.innerHTML = "";
+  const known = CATALOG.some(c => c.id === currentPid) || currentPid === "media_title";
+  if (currentPid && !known) {
+    const o = document.createElement("option");
+    o.value = currentPid; o.textContent = currentPid + " (нет в списке)";
+    sel.appendChild(o);
+  }
+  if (currentPid === "media_title") {
+    const o = document.createElement("option");
+    o.value = "media_title"; o.textContent = "media_title — трек";
+    sel.appendChild(o);
+  }
+  for (const c of CATALOG) {
+    const o = document.createElement("option");
+    o.value = c.id;
+    o.textContent = c.id + " — " + (labelLang === "ru" ? (c.short_ru || c.name_ru) : (c.short_en || c.name_en));
+    sel.appendChild(o);
+  }
+  sel.value = currentPid;
+}
+
+const propsEls = {};
+["fId","fKind","fPid","fLabel","fUnit","fBorder","fDial","fMin","fMax","fScale","fDec","fRed","fSize",
+ "fPid2","fLabel2","fUnit2","fMin2","fMax2","fScale2","fRed2","fX","fY","fW","fH"].forEach(id => { propsEls[id] = document.getElementById(id); });
+
+function refreshProps() {
+  const it = selectedItem();
+  const empty = document.getElementById("propsEmpty");
+  const body = document.getElementById("propsBody");
+  if (!it) {
+    empty.style.display = "";
+    body.style.display = "none";
+    return;
+  }
+  empty.style.display = "none";
+  body.style.display = "";
+  propsEls.fId.value = it.id;
+  propsEls.fKind.value = it.kind;
+  fillPidSelect(propsEls.fPid, it.pid);
+  propsEls.fLabel.value = it.label || "";
+  propsEls.fUnit.value = it.unit || "";
+  propsEls.fBorder.value = it.border === undefined ? "" : it.border;
+  propsEls.fDial.value = it.dialStyle || "";
+  propsEls.fMin.value = num(it.min, 0);
+  propsEls.fMax.value = num(it.max, 100);
+  propsEls.fScale.value = num(it.scale, 1);
+  propsEls.fDec.value = num(it.dec, 0);
+  propsEls.fRed.value = num(it.red, 0);
+  propsEls.fSize.value = num(it.size, 1);
+  propsEls.fX.value = round4(it.x);
+  propsEls.fY.value = round4(it.y);
+  propsEls.fW.value = round4(it.w);
+  propsEls.fH.value = round4(it.h);
+  const gauge = it.kind === "gauge";
+  propsEls.fDial.disabled = !gauge;
+  propsEls.fSize.disabled = !gauge;
+  propsEls.fRed.disabled = it.kind === "media";
+  document.getElementById("dualGroup").style.display = (gauge && it.dialStyle === "half_dual") ? "" : "none";
+  if (gauge && it.dialStyle === "half_dual") {
+    fillPidSelect(propsEls.fPid2, it.pid2 || "");
+    propsEls.fLabel2.value = it.label2 || "";
+    propsEls.fUnit2.value = it.unit2 || "";
+    propsEls.fMin2.value = num(it.min2, 0);
+    propsEls.fMax2.value = num(it.max2, 100);
+    propsEls.fScale2.value = num(it.scale2, 1);
+    propsEls.fRed2.value = num(it.red2, 0);
+  }
+}
+
+function round4(v) { return Math.round(num(v, 0) * 10000) / 10000; }
+
+function onPropInput(id, handler) {
+  propsEls[id].addEventListener("input", () => {
+    const it = selectedItem();
+    if (!it) return;
+    handler(it, propsEls[id]);
+    refreshItemList();
+    draw();
+  });
+}
+onPropInput("fId", (it, el) => {
+  const v = el.value.trim();
+  if (!v) return;
+  const clash = getItems().some(o => o !== it && o.id === v);
+  if (clash) { setStatus("ID " + v + " уже занят", "err"); return; }
+  it.id = v; selectedId = v;
+});
+onPropInput("fKind", (it, el) => {
+  it.kind = el.value;
+  if (it.kind === "media") { it.pid = "media_title"; it.label = shortOf("media_title", labelLang); it.unit = ""; }
+  refreshProps();
+});
+onPropInput("fPid", (it, el) => {
+  const pid = el.value;
+  if (!pid) return;
+  applyPid(it, pid);
+  refreshProps();
+});
+onPropInput("fLabel", (it, el) => { it.label = el.value; });
+onPropInput("fUnit", (it, el) => { it.unit = el.value; });
+onPropInput("fBorder", (it, el) => { it.border = el.value; });
+onPropInput("fDial", (it, el) => {
+  it.dialStyle = el.value;
+  if (it.dialStyle === "half_dual" && !it.pid2) {
+    applyPid2(it, "ff9010");
+  }
+  refreshProps();
+});
+onPropInput("fMin", (it, el) => { it.min = num(el.value, it.min); });
+onPropInput("fMax", (it, el) => { it.max = num(el.value, it.max); });
+onPropInput("fScale", (it, el) => { it.scale = num(el.value, it.scale); });
+onPropInput("fDec", (it, el) => { it.dec = Math.max(0, Math.round(num(el.value, it.dec))); });
+onPropInput("fRed", (it, el) => { it.red = num(el.value, 0); });
+onPropInput("fSize", (it, el) => { it.size = Math.min(2, Math.max(0.3, num(el.value, it.size))); });
+onPropInput("fX", (it, el) => { it.x = clampPos(num(el.value, it.x)); });
+onPropInput("fY", (it, el) => { it.y = clampPos(num(el.value, it.y)); });
+onPropInput("fW", (it, el) => { it.w = clampSize(num(el.value, it.w)); });
+onPropInput("fH", (it, el) => { it.h = clampSize(num(el.value, it.h)); });
+onPropInput("fPid2", (it, el) => { if (el.value) applyPid2(it, el.value); refreshProps(); });
+onPropInput("fLabel2", (it, el) => { it.label2 = el.value; });
+onPropInput("fUnit2", (it, el) => { it.unit2 = el.value; });
+onPropInput("fMin2", (it, el) => { it.min2 = num(el.value, 0); });
+onPropInput("fMax2", (it, el) => { it.max2 = num(el.value, 100); });
+onPropInput("fScale2", (it, el) => { it.scale2 = num(el.value, it.scale2 || 1); });
+onPropInput("fRed2", (it, el) => { it.red2 = num(el.value, 0); });
+
+function applyPid2(it, pid) {
+  it.pid2 = pid;
+  const c = catById(pid);
+  const rpm = pid === "0c";
+  it.label2 = shortOf(pid, labelLang);
+  if (rpm) { it.unit2 = "x1000"; it.min2 = 0; it.max2 = 8; it.scale2 = 0.001; it.red2 = 6; }
+  else if (c) { it.unit2 = unitOf(pid, labelLang); it.min2 = c.min; it.max2 = c.max; it.scale2 = 1; it.red2 = 0; }
+}
+
+function clampPos(v) { return Math.min(1, Math.max(0, snap(v))); }
+function clampSize(v) { return Math.min(1, Math.max(0.02, snap(v))); }
+function snap(v) {
+  if (!snapOn) return Math.round(v * 10000) / 10000;
+  return Math.round(v * 100) / 100;
+}
+
+document.getElementById("btnDup").onclick = () => {
+  const it = selectedItem();
+  if (!it) return;
+  const copy = deepCopy(it);
+  copy.id = uniqueId(it.kind === "gauge" ? "g" : it.kind === "media" ? "m" : "i", getForms());
+  copy.x = clampPos(it.x + 0.03); copy.y = clampPos(it.y + 0.03);
+  getItems().push(copy);
+  selectedId = copy.id;
+  refreshItemList(); refreshProps(); draw();
+};
+document.getElementById("btnDel").onclick = deleteSelected;
+
+function deleteSelected() {
+  const it = selectedItem();
+  if (!it) return;
+  const items = getItems();
+  const idx = items.indexOf(it);
+  if (idx >= 0) items.splice(idx, 1);
+  selectedId = null;
+  refreshItemList(); refreshProps(); draw();
+}
+
+// ---------- canvas mouse ----------
+function canvasPoint(ev) {
+  const r = canvas.getBoundingClientRect();
+  return { fx: (ev.clientX - r.left) / r.width, fy: (ev.clientY - r.top) / r.height, px: ev.clientX - r.left, py: ev.clientY - r.top, rw: r.width, rh: r.height };
+}
+
+function hitHandle(sel, p) {
+  if (!sel) return false;
+  const hx = (sel.x + sel.w) * p.rw, hy = (sel.y + sel.h) * p.rh;
+  return Math.abs(p.px - hx) <= 8 && Math.abs(p.py - hy) <= 8;
+}
+function hitItem(p) {
+  const items = getItems();
+  for (let i = items.length - 1; i >= 0; i--) {
+    const it = items[i];
+    if (p.fx >= it.x && p.fx <= it.x + it.w && p.fy >= it.y && p.fy <= it.y + it.h) return it;
+  }
+  return null;
+}
+
+canvas.addEventListener("mousedown", (ev) => {
+  const p = canvasPoint(ev);
+  const sel = selectedItem();
+  if (sel && hitHandle(sel, p)) {
+    drag = { mode: "resize", item: sel, startFx: p.fx, startFy: p.fy };
+    ev.preventDefault();
+    return;
+  }
+  const hit = hitItem(p);
+  if (hit) {
+    selectedId = hit.id;
+    drag = { mode: "move", item: hit, offX: p.fx - hit.x, offY: p.fy - hit.y };
+    refreshItemList(); refreshProps(); draw();
+  } else if (sel) {
+    selectedId = null;
+    refreshItemList(); refreshProps(); draw();
+  }
+  ev.preventDefault();
+});
+
+window.addEventListener("mousemove", (ev) => {
+  if (!drag) {
+    if (ev.target === canvas) {
+      const p = canvasPoint(ev);
+      const sel = selectedItem();
+      canvas.style.cursor = hitHandle(sel, p) ? "nwse-resize" : (hitItem(p) ? "move" : "default");
+    }
+    return;
+  }
+  const p = canvasPoint(ev);
+  const it = drag.item;
+  if (drag.mode === "move") {
+    it.x = clampPos(p.fx - drag.offX);
+    it.x = Math.min(it.x, 1 - it.w);
+    it.y = clampPos(p.fy - drag.offY);
+    it.y = Math.min(it.y, 1 - it.h);
+  } else if (drag.mode === "resize") {
+    const fx = clampPos(p.fx), fy = clampPos(p.fy);
+    it.w = clampSize(fx - it.x);
+    it.h = clampSize(fy - it.y);
+  }
+  refreshPropsValues();
+  draw();
+});
+window.addEventListener("mouseup", () => { drag = null; });
+
+// обновляет только числовые поля геометрии, не перестраивая панель
+function refreshPropsValues() {
+  const it = selectedItem();
+  if (!it) return;
+  propsEls.fX.value = round4(it.x);
+  propsEls.fY.value = round4(it.y);
+  propsEls.fW.value = round4(it.w);
+  propsEls.fH.value = round4(it.h);
+}
+
+window.addEventListener("keydown", (ev) => {
+  const tag = (ev.target && ev.target.tagName) || "";
+  if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
+  const it = selectedItem();
+  if (!it) return;
+  const step = ev.shiftKey ? 0.05 : 0.01;
+  if (ev.key === "Delete" || ev.key === "Backspace") { deleteSelected(); ev.preventDefault(); return; }
+  if (ev.key.startsWith("Arrow")) {
+    if (ev.key === "ArrowLeft") it.x = snap(it.x - step);
+    if (ev.key === "ArrowRight") it.x = snap(it.x + step);
+    if (ev.key === "ArrowUp") it.y = snap(it.y - step);
+    if (ev.key === "ArrowDown") it.y = snap(it.y + step);
+    it.x = Math.min(1, Math.max(0, it.x));
+    it.y = Math.min(1, Math.max(0, it.y));
+    refreshPropsValues(); draw(); ev.preventDefault();
+  }
+});
+
+// ---------- side panel actions ----------
+document.getElementById("btnWide").onclick = () => switchForm("wide");
+document.getElementById("btnNarrow").onclick = () => switchForm("narrow");
+function switchForm(key) {
+  activeForm = key;
+  selectedId = null;
+  document.getElementById("btnWide").classList.toggle("active", key === "wide");
+  document.getElementById("btnNarrow").classList.toggle("active", key === "narrow");
+  refreshItemList(); refreshProps(); draw();
+}
+document.getElementById("aspectWide").oninput = (ev) => { aspectWide = Math.max(0.3, num(ev.target.value, 2.27)); draw(); };
+document.getElementById("aspectNarrow").oninput = (ev) => { aspectNarrow = Math.max(0.3, num(ev.target.value, 0.75)); draw(); };
+
+function setLang(lang) {
+  labelLang = lang;
+  document.getElementById("btnLangRu").classList.toggle("active", lang === "ru");
+  document.getElementById("btnLangEn").classList.toggle("active", lang === "en");
+}
+document.getElementById("btnLangRu").onclick = () => setLang("ru");
+document.getElementById("btnLangEn").onclick = () => setLang("en");
+
+document.getElementById("btnAddGauge").onclick = () => openPicker("gauge");
+document.getElementById("btnAddInfo").onclick = () => openPicker("info");
+document.getElementById("btnAddMedia").onclick = () => {
+  addItem("media", "media_title");
+};
+document.getElementById("pickerCancel").onclick = closePicker;
+document.getElementById("picker").addEventListener("mousedown", (ev) => { if (ev.target.id === "picker") closePicker(); });
+
+// layouts
+document.getElementById("dashSelect").onchange = (ev) => {
+  activeDash = Number(ev.target.value);
+  selectedId = null;
+  refreshDashSelect(); refreshItemList(); refreshProps(); draw();
+};
+document.getElementById("btnDashAdd").onclick = () => {
+  if (!doc.dashes) doc.dashes = [];
+  const copy = deepCopy(getForms());
+  doc.dashes.push({ id: "d" + Date.now(), name: "Приборы " + (doc.dashes.length + 2), forms: copy });
+  activeDash = doc.dashes.length - 1;
+  selectedId = null;
+  refreshDashSelect(); refreshItemList(); refreshProps(); draw();
+  setStatus("Добавлена раскладка «" + doc.dashes[activeDash].name + "» — копия текущей", "ok");
+};
+document.getElementById("btnDashRename").onclick = () => {
+  if (activeDash < 0) return;
+  const d = doc.dashes[activeDash];
+  const name = prompt("Название раскладки:", d.name || "");
+  if (name === null) return;
+  const trimmed = name.trim();
+  if (trimmed) d.name = trimmed;
+  refreshDashSelect(); draw();
+};
+document.getElementById("btnDashDel").onclick = () => {
+  if (activeDash < 0) return;
+  const d = doc.dashes[activeDash];
+  if (!confirm("Удалить раскладку «" + (d.name || "") + "»?")) return;
+  doc.dashes.splice(activeDash, 1);
+  activeDash = -1;
+  selectedId = null;
+  refreshDashSelect(); refreshItemList(); refreshProps(); draw();
+  setStatus("Раскладка удалена", "ok");
+};
+
+// graphs
+document.getElementById("graphSelect").onchange = (ev) => fillGraphFields(Number(ev.target.value) || 0);
+document.getElementById("btnGraphAdd").onclick = () => {
+  if (!doc.graphs) doc.graphs = [];
+  doc.graphs.push({
+    id: "gr" + Date.now(),
+    name: "График " + (doc.graphs.length + 1),
+    pids: ["0d", "0c"],
+    colors: [(0xFF3AA6FF | 0), (0xFFFFBE3C | 0)],
+    window: 5, thickness: 3, grid: true, autoScaleY: true
+  });
+  refreshGraphSelect();
+  const sel = document.getElementById("graphSelect");
+  sel.value = String(doc.graphs.length - 1);
+  fillGraphFields(doc.graphs.length - 1);
+  setStatus("График добавлен", "ok");
+};
+document.getElementById("btnGraphDel").onclick = () => {
+  const sel = document.getElementById("graphSelect");
+  if (!doc.graphs || !doc.graphs.length) return;
+  const idx = Math.min(Number(sel.value) || 0, doc.graphs.length - 1);
+  doc.graphs.splice(idx, 1);
+  sel.value = "0";
+  refreshGraphSelect();
+  setStatus("График удалён", "ok");
+};
+function bindGraphField(id, apply) {
+  document.getElementById(id).addEventListener("input", (ev) => {
+    const sel = document.getElementById("graphSelect");
+    const idx = Math.min(Math.max(0, Number(sel.value) || 0), (doc.graphs || []).length - 1);
+    const g = doc.graphs[idx];
+    if (!g) return;
+    apply(g, ev.target);
+  });
+}
+bindGraphField("gName", (g, el) => { g.name = el.value; const sel = document.getElementById("graphSelect"); const opt = sel.options[sel.selectedIndex]; if (opt) opt.textContent = el.value || ("График " + (sel.selectedIndex + 1)); });
+bindGraphField("gPids", (g, el) => { g.pids = el.value.split(",").map(s => s.trim().toLowerCase()).filter(Boolean); });
+bindGraphField("gWindow", (g, el) => { g.window = Math.max(1, Math.round(num(el.value, 5))); });
+bindGraphField("gThick", (g, el) => { g.thickness = Math.max(1, num(el.value, 3)); });
+bindGraphField("gColors", (g, el) => {
+  const list = el.value.split(",").map(s => s.trim()).filter(Boolean).map(hexToInt);
+  if (list.length) g.colors = list;
+});
+bindGraphField("gGrid", (g, el) => { g.grid = el.checked; });
+bindGraphField("gAuto", (g, el) => { g.autoScaleY = el.checked; });
+
+// global fields
+const bind = (id, evt, fn) => document.getElementById(id).addEventListener(evt, fn);
+bind("pTheme", "input", (ev) => { doc.theme = ev.target.value; });
+bind("pFont", "input", (ev) => { doc.font = ev.target.value; });
+bind("pTextScale", "input", (ev) => { doc.textScale = Math.min(1.6, Math.max(0.7, num(ev.target.value, 1))); draw(); });
+bind("pNarrowAspect", "input", (ev) => { doc.narrowAspect = Math.max(0.2, num(ev.target.value, 1.15)); });
+bind("pGrid", "change", (ev) => { gridOn = ev.target.checked; draw(); });
+bind("pSnap", "change", (ev) => { snapOn = ev.target.checked; });
+bind("pTicks", "change", (ev) => { doc.ticks = ev.target.checked; });
+bind("pDebug", "change", (ev) => { doc.debug = ev.target.checked; });
+bind("rOn", "change", (ev) => { doc.regen.on = ev.target.checked; });
+bind("rPlace", "change", (ev) => { doc.regen.place = ev.target.value; });
+bind("rX", "input", (ev) => { doc.regen.x = Math.min(1, Math.max(0, num(ev.target.value, 0))); });
+bind("rScale", "input", (ev) => { doc.regen.scale = Math.min(2, Math.max(0.6, num(ev.target.value, 1))); });
+bind("rFill", "input", (ev) => { doc.regen.fill = hexToInt(ev.target.value); });
+bind("rText", "input", (ev) => { doc.regen.text = hexToInt(ev.target.value); });
+bind("rBorder", "input", (ev) => { doc.regen.border = hexToInt(ev.target.value); });
+
+function intToHex(v) {
+  const n = (Number(v) || 0) >>> 0;
+  return "#" + n.toString(16).padStart(8, "0").toUpperCase();
+}
+function hexToInt(h) {
+  let s = String(h || "").trim().replace("#", "");
+  if (s.length === 6) s = "FF" + s;
+  const n = parseInt(s, 16);
+  return Number.isFinite(n) ? (n | 0) : 0;
+}
+
+// ---------- open / new / download ----------
+document.getElementById("btnOpen").onclick = () => document.getElementById("fileInput").click();
+document.getElementById("fileInput").addEventListener("change", (ev) => {
+  const file = ev.target.files && ev.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      doc = normalizeDoc(JSON.parse(String(reader.result)));
+      activeDash = -1; activeForm = "wide"; selectedId = null;
+      document.getElementById("btnWide").classList.add("active");
+      document.getElementById("btnNarrow").classList.remove("active");
+      refreshAll();
+      setStatus("Загружен файл: " + file.name, "ok");
+    } catch (e) {
+      setStatus("Не удалось открыть файл: " + e.message, "err");
+    }
+  };
+  reader.readAsText(file);
+  ev.target.value = "";
+});
+
+document.getElementById("btnNew").onclick = () => {
+  if (!confirm("Создать стандартную раскладку? Несохранённые правки пропадут.")) return;
+  doc = normalizeDoc(buildDefaultDoc());
+  activeDash = -1; activeForm = "wide"; selectedId = null;
+  document.getElementById("btnWide").classList.add("active");
+  document.getElementById("btnNarrow").classList.remove("active");
+  refreshAll();
+  setStatus("Создана стандартная раскладка", "ok");
+};
+
+function validate() {
+  const errors = [];
+  const checkForms = (forms, label) => {
+    const wide = forms && forms.wide;
+    if (!wide || !Array.isArray(wide.items) || !wide.items.length) errors.push(label + ": широкая форма пуста");
+    for (const [fk, f] of Object.entries(forms || {})) {
+      for (const it of (f.items || [])) {
+        const where = label + " / " + fk + " / " + (it.id || "?");
+        if (!it.id) errors.push(where + ": пустой id");
+        if (!["gauge", "info", "media"].includes(it.kind)) errors.push(where + ": неизвестный вид " + it.kind);
+        if (it.kind !== "media") {
+          if (!(num(it.max, 0) > num(it.min, 0))) errors.push(where + ": max должен быть больше min");
+          if (!(num(it.w, 0) > 0 && num(it.h, 0) > 0)) errors.push(where + ": w и h должны быть больше 0");
+          if (!catById(it.pid) && it.pid !== "media_title") errors.push(where + ": неизвестный PID " + it.pid);
+        }
+        if (num(it.x, 0) < 0 || num(it.y, 0) < 0 || num(it.x, 0) + num(it.w, 0) > 1.0001 || num(it.y, 0) + num(it.h, 0) > 1.0001) {
+          errors.push(where + ": выходит за границы области 0…1");
+        }
+      }
+    }
+  };
+  checkForms(doc.forms, "Приборы (основная)");
+  (doc.dashes || []).forEach((d, i) => checkForms(d.forms, "Раскладка «" + (d.name || i + 2) + "»"));
+  (doc.graphs || []).forEach((g, i) => {
+    const pids = g.pids || [];
+    if (pids.length < 2 || pids.length > 4) errors.push("График «" + (g.name || i + 1) + "»: нужно 2–4 датчика");
+    for (const p of pids) if (!catById(p)) errors.push("График «" + (g.name || i + 1) + "»: неизвестный PID " + p);
+  });
+  return errors;
+}
+
+function buildExportDoc() {
+  // порядок ключей как в приложении
+  const out = {
+    v: 2,
+    narrowAspect: num(doc.narrowAspect, 1.15),
+    forms: doc.forms,
+    graphs: doc.graphs || [],
+    theme: doc.theme || "",
+    font: doc.font || "",
+    ticks: doc.ticks !== false,
+    debug: doc.debug === true,
+    textScale: num(doc.textScale, 1),
+    regen: doc.regen
+  };
+  if (doc.dashes && doc.dashes.length) out.dashes = doc.dashes;
+  return out;
+}
+
+document.getElementById("btnDownload").onclick = () => {
+  const errors = validate();
+  if (errors.length) {
+    setStatus("Проверьте: " + errors.slice(0, 3).join("; ") + (errors.length > 3 ? " …" : ""), "err");
+    return;
+  }
+  const text = JSON.stringify(buildExportDoc(), null, 2);
+  const blob = new Blob([text], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "aa-nav-layout.json";
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  setStatus("Файл aa-nav-layout.json скачан — перенесите его на телефон и импортируйте в настройках", "ok");
+};
+
+function refreshAll() {
+  refreshDashSelect();
+  refreshItemList();
+  refreshGraphSelect();
+  refreshGlobalFields();
+  refreshProps();
+  draw();
+}
+
+window.addEventListener("resize", () => draw());
+
+// старт
+doc = normalizeDoc(buildDefaultDoc());
+refreshAll();
+setStatus("Откройте aa-nav-layout.json с телефона или начните с «Новый»");
+</script>
+</body>
+</html>
