@@ -7,6 +7,7 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.os.SystemClock
 import com.aadash.obd.MazdaPids
+import com.aadash.stats.R
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.abs
@@ -109,7 +110,7 @@ class NavPainter {
         val cx = left + w / 2f
         text.color = Color.rgb(170, 185, 220)
         text.textSize = min(h * 0.26f, w / 7f) * textScale
-        c.drawText(item.label.ifBlank { "Трек" }, cx, top + h * 0.34f, text)
+        c.drawText(item.label.ifBlank { appContext?.getString(R.string.nav_media_default_label) ?: "Track" }, cx, top + h * 0.34f, text)
         text.color = Color.WHITE
         var size = min(h * 0.34f, w / 6f) * textScale
         while (size > 9f * pxScale && text.measureText(valueText) > w * 0.92f) {
@@ -554,7 +555,7 @@ class NavPainter {
         text.textSize = subSize
         text.color = Color.rgb(170, 185, 220)
         text.textAlign = Paint.Align.RIGHT
-        c.drawText("${g.windowMin} мин", right, area.top + titleSize * 1.25f, text)
+        c.drawText(appContext?.getString(R.string.nav_graph_window_fmt, g.windowMin) ?: "${g.windowMin} min", right, area.top + titleSize * 1.25f, text)
         text.textAlign = Paint.Align.CENTER
 
         // легенда (если >1): крупная, во всю ширину графика, с подгонкой по месту

@@ -382,9 +382,9 @@
     </array>
 
     <string-array name="app_theme_mode_entries">
-        <item>Системная</item>
-        <item>Светлая</item>
-        <item>Тёмная</item>
+        <item>System</item>
+        <item>Light</item>
+        <item>Dark</item>
     </string-array>
     <string-array name="app_theme_mode_values">
         <item>system</item>

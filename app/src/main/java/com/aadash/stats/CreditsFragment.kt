@@ -32,7 +32,7 @@ class CreditsFragment : Fragment() {
         val iconCredits = view.findViewById<LinearLayout>(R.id.ic_credits_list)
         val build = BuildConfig.BUILD_NUMBER
         view.findViewById<TextView>(R.id.txtVersion)?.text =
-            if (build > 0) "Версия ${BuildConfig.VERSION_NAME}-${build}" else "Версия ${BuildConfig.VERSION_NAME}"
+            getString(R.string.credits_version, if (build > 0) "${BuildConfig.VERSION_NAME}-${build}" else BuildConfig.VERSION_NAME)
         resources.getStringArray(R.array.ic_credits_items).forEach {
             val tv = TextView(requireContext())
             tv.text = Html.fromHtml(it, Html.FROM_HTML_MODE_COMPACT)

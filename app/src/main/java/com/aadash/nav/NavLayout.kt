@@ -1,6 +1,8 @@
 package com.aadash.nav
 
 import android.content.Context
+import com.aadash.obd.MazdaPids
+import com.aadash.stats.R
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.abs
@@ -92,6 +94,13 @@ data class RegenBanner(
 /** Набор элементов для одной формы области. */
 data class NavForm(val items: List<NavItem>)
 
+/** Дополнительная раскладка приборов: отдельный экран «Приборы» в Android Auto. */
+data class NavDash(
+    val id: String,
+    val name: String,
+    val forms: Map<String, NavForm>
+)
+
 /** Раскладка: формы области, графики-экраны, параметры. */
 data class NavLayout(
     val narrowAspect: Float,
@@ -103,7 +112,9 @@ data class NavLayout(
     val debug: Boolean = false,
     val regen: RegenBanner = RegenBanner.DEFAULT,
     /** Множитель размера текста на приборах и графиках (для плохого зрения). */
-    val textScale: Float = 1f
+    val textScale: Float = 1f,
+    /** Дополнительные раскладки-экраны после основной ([forms]). */
+    val dashes: List<NavDash> = emptyList()
 ) {
     companion object {
         const val MIN_TEXT_SCALE = 0.7f
@@ -131,6 +142,16 @@ data class NavLayout(
 
     fun form(key: String): NavForm =
         forms[key] ?: forms[NavLayoutStore.WIDE] ?: NavLayoutStore.defaultLayout().forms.getValue(NavLayoutStore.WIDE)
+
+    /** Формы раскладки-экрана [index]: 0 — основная, 1… — дополнительные. */
+    fun formsForDash(index: Int): Map<String, NavForm>? =
+        if (index <= 0) forms else dashes.getOrNull(index - 1)?.forms
+
+    /** Форма раскладки-экрана [index]; для основной — как [form]. */
+    fun formForDash(index: Int, key: String): NavForm? {
+        val f = formsForDash(index) ?: return null
+        return f[key] ?: f[NavLayoutStore.WIDE]
+    }
 }
 
 object NavLayoutStore {
@@ -164,21 +185,29 @@ object NavLayoutStore {
     private fun install(l: NavLayout) {
         val fast = LinkedHashSet<String>()
         val slow = LinkedHashSet<String>()
-        for (form in l.forms.values) {
-            for (item in form.items) {
-                if (item.kind == NavItem.GAUGE) {
-                    fast.add(item.pid)
-                    if (item.dialStyle == NavItem.DIAL_HALF_DUAL && item.pid2.isNotBlank()) {
-                        fast.add(item.pid2)
+        // все раскладки-экраны: основная и дополнительные
+        val allForms = ArrayList<Map<String, NavForm>>()
+        allForms.add(l.forms)
+        for (d in l.dashes) allForms.add(d.forms)
+        for (dashForms in allForms) {
+            for (form in dashForms.values) {
+                for (item in form.items) {
+                    if (item.kind == NavItem.GAUGE) {
+                        fast.add(item.pid)
+                        if (item.dialStyle == NavItem.DIAL_HALF_DUAL && item.pid2.isNotBlank()) {
+                            fast.add(item.pid2)
+                        }
                     }
                 }
             }
         }
         // графики тоже опрашиваем (slow)
         for (g in l.graphs) for (p in g.pids) if (!fast.contains(p)) slow.add(p)
-        for (form in l.forms.values) {
-            for (item in form.items) {
-                if (item.kind != NavItem.GAUGE && item.kind != NavItem.MEDIA && !fast.contains(item.pid)) slow.add(item.pid)
+        for (dashForms in allForms) {
+            for (form in dashForms.values) {
+                for (item in form.items) {
+                    if (item.kind != NavItem.GAUGE && item.kind != NavItem.MEDIA && !fast.contains(item.pid)) slow.add(item.pid)
+                }
             }
         }
         fastPids = fast.toList()
@@ -186,13 +215,39 @@ object NavLayoutStore {
         layout = l
     }
 
+    /** Число экранов приборов: основная раскладка и дополнительные. */
+    fun dashCount(): Int = 1 + layout.dashes.size
+
+    /** Число всех экранов Android Auto: расклады приборов, затем графики. */
+    fun screenCount(): Int = dashCount() + layout.graphs.size
+
+    /** Имя экрана по индексу на языке телефона. */
+    fun screenName(context: Context, index: Int): String {
+        val l = layout
+        val dashCount = dashCount()
+        if (index < dashCount) {
+            if (index <= 0) return context.getString(R.string.nav_gauges_tab)
+            val d = l.dashes.getOrNull(index - 1)
+            return d?.name?.takeIf { it.isNotBlank() } ?: context.getString(R.string.nav_dash_default_fmt, index + 1)
+        }
+        val gi = index - dashCount
+        val g = l.graphs.getOrNull(gi)
+        return g?.name?.takeIf { it.isNotBlank() } ?: context.getString(R.string.nav_graph_default_fmt, gi + 1)
+    }
+
     fun load(context: Context) {
         val prefs = try {
             context.applicationContext.getSharedPreferences(com.aadash.prefs.AppProfiles.navPrefsName(context), Context.MODE_PRIVATE)
         } catch (e: Exception) { null }
         val text = try { prefs?.getString(KEY, null) } catch (e: Exception) { null }
-        val parsed = if (text == null) null else parse(text)
+        val parsed = if (text == null) null else parseAndLocalize(context, text)
         val installed = parsed ?: defaultLayoutFor(context)
+        if (parsed != null && text != null) {
+            val migrated = toJson(parsed)
+            if (migrated != text) {
+                try { prefs?.edit()?.putString(KEY, migrated)?.apply() } catch (e: Exception) {}
+            }
+        }
         install(installed)
         val wide = NavAspects.sanitize(try { prefs?.getFloat(KEY_AREA_WIDE, 0f) ?: 0f } catch (e: Exception) { 0f })
         val narrow = NavAspects.sanitize(try { prefs?.getFloat(KEY_AREA_NARROW, 0f) ?: 0f } catch (e: Exception) { 0f })
@@ -247,11 +302,80 @@ object NavLayoutStore {
     }
 
     fun defaultLayoutFor(context: Context): NavLayout =
-        if (com.aadash.prefs.AppProfiles.isUniversal(context)) universalLayout() else defaultLayout()
+        if (com.aadash.prefs.AppProfiles.isUniversal(context)) universalLayout(context) else defaultLayout(context)
 
-    fun toJson(l: NavLayout): String {
+    /** Разбор JSON раскладки и перевод её стандартных русских подписей на язык телефона. */
+    fun parseAndLocalize(context: Context, text: String): NavLayout? =
+        parse(text, context)?.let { localizeDefaults(context, it) }
+
+    /** Русские подписи и единицы стандартной раскладки из прежних версий. */
+    private val RU_DEFAULT_LABELS = setOf(
+        "Скорость", "Обороты", "Темп. ОЖ", "Сажа", "АКПП", "После прожига",
+        "Нагрузка", "Впуск MAP", "Воздух", "Бортсеть", "Трек"
+    )
+    private val RU_DEFAULT_UNITS = setOf("км/ч", "об/мин", "г/л", "кПа", "В")
+    private val RU_GRAPH_NAME = Regex("^График (\\d+)$")
+
+    /**
+     * Подписи, единицы и имена графиков, сохранённые по-русски по умолчанию, заменяются
+     * на подписи датчиков на языке телефона. Пользовательские подписи не меняются.
+     */
+    private fun localizeDefaults(context: Context, l: NavLayout): NavLayout {
+        val (forms, changedForms) = localizeForms(context, l.forms)
+        var changed = changedForms
+        val dashes = l.dashes.map { d ->
+            val (df, dc) = localizeForms(context, d.forms)
+            if (dc) { changed = true; d.copy(forms = df) } else d
+        }
+        val graphs = l.graphs.map { g ->
+            val m = RU_GRAPH_NAME.matchEntire(g.name)
+            if (m != null) {
+                val name = context.getString(R.string.nav_graph_default_fmt, m.groupValues[1].toIntOrNull() ?: 1)
+                if (name != g.name) { changed = true; g.copy(name = name) } else g
+            } else g
+        }
+        return if (changed) l.copy(forms = forms, graphs = graphs, dashes = dashes) else l
+    }
+
+    private fun localizeForms(context: Context, src: Map<String, NavForm>): Pair<Map<String, NavForm>, Boolean> {
+        var changed = false
+        val forms = HashMap<String, NavForm>()
+        for ((key, form) in src) {
+            val items = form.items.map { item ->
+                var it = item
+                if (item.label in RU_DEFAULT_LABELS && item.kind != NavItem.GRAPH) {
+                    val label = if (item.kind == NavItem.MEDIA) {
+                        context.getString(R.string.nav_media_default_label)
+                    } else {
+                        MazdaPids.byId(item.pid)?.short(context) ?: item.label
+                    }
+                    if (label.isNotBlank() && label != item.label) { it = it.copy(label = label); changed = true }
+                }
+                if (item.kind != NavItem.MEDIA && item.unit in RU_DEFAULT_UNITS) {
+                    val unit = MazdaPids.byId(item.pid)?.unit(context) ?: item.unit
+                    if (unit.isNotBlank() && unit != item.unit) { it = it.copy(unit = unit); changed = true }
+                }
+                it
+            }
+            forms[key] = NavForm(items)
+        }
+        return forms to changed
+    }
+
+    /** Подпись датчика на языке телефона; без контекста (тесты, начальное значение) — английская. */
+    private fun pidLabel(context: Context?, pid: String, fallback: String): String =
+        context?.let { MazdaPids.byId(pid)?.short(it) }?.takeIf { it.isNotBlank() } ?: fallback
+
+    /** Единицы датчика на языке телефона; без контекста — английские. */
+    private fun pidUnit(context: Context?, pid: String, fallback: String): String =
+        context?.let { MazdaPids.byId(pid)?.unit(it) }?.takeIf { it.isNotBlank() } ?: fallback
+
+    private fun text(context: Context?, res: Int, fallback: String): String =
+        try { context?.getString(res) ?: fallback } catch (e: Exception) { fallback }
+
+    private fun formsToJson(map: Map<String, NavForm>): JSONObject {
         val forms = JSONObject()
-        for ((key, form) in l.forms) {
+        for ((key, form) in map) {
             val arr = JSONArray()
             for (item in form.items) {
                 val o = JSONObject()
@@ -285,6 +409,11 @@ object NavLayoutStore {
             }
             forms.put(key, JSONObject().put("items", arr))
         }
+        return forms
+    }
+
+    fun toJson(l: NavLayout): String {
+        val forms = formsToJson(l.forms)
         val graphs = JSONArray()
         for (g in l.graphs) {
             val o = JSONObject()
@@ -306,64 +435,93 @@ object NavLayoutStore {
             .put("fill", l.regen.fill)
             .put("text", l.regen.text)
             .put("border", l.regen.border)
-        return JSONObject().put("v", 2).put("narrowAspect", l.narrowAspect.toDouble()).put("forms", forms)
+        val root = JSONObject().put("v", 2).put("narrowAspect", l.narrowAspect.toDouble()).put("forms", forms)
             .put("graphs", graphs)
             .put("theme", l.theme).put("font", l.font).put("ticks", l.ticks).put("debug", l.debug)
             .put("textScale", l.textScale.toDouble())
-            .put("regen", regen).toString()
+            .put("regen", regen)
+        if (l.dashes.isNotEmpty()) {
+            val dashesJson = JSONArray()
+            for (d in l.dashes) {
+                dashesJson.put(JSONObject().put("id", d.id).put("name", d.name).put("forms", formsToJson(d.forms)))
+            }
+            root.put("dashes", dashesJson)
+        }
+        return root.toString()
     }
 
-    fun parse(text: String): NavLayout? {
+    /** Разбор блока forms (широкая и узкая формы); null — если широкая форма пуста или битая. */
+    private fun parseForms(formsJson: JSONObject, context: Context?): Map<String, NavForm>? {
+        val forms = HashMap<String, NavForm>()
+        val keys = formsJson.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            val arr = formsJson.getJSONObject(key).getJSONArray("items")
+            val items = ArrayList<NavItem>()
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                val item = NavItem(
+                    id = o.getString("id"),
+                    kind = o.getString("kind"),
+                    pid = o.getString("pid"),
+                    label = o.optString("label", ""),
+                    unit = o.optString("unit", ""),
+                    min = o.optDouble("min", 0.0).toFloat(),
+                    max = o.optDouble("max", 100.0).toFloat(),
+                    scale = o.optDouble("scale", 1.0),
+                    decimals = o.optInt("dec", 0),
+                    x = o.getDouble("x").toFloat(),
+                    y = o.getDouble("y").toFloat(),
+                    w = o.getDouble("w").toFloat(),
+                    h = o.getDouble("h").toFloat(),
+                    size = o.optDouble("size", 0.9).toFloat(),
+                    red = o.optDouble("red", 0.0).toFloat(),
+                    border = o.optString("border", ""),
+                    dialStyle = o.optString("dialStyle", ""),
+                    pid2 = o.optString("pid2", ""),
+                    label2 = o.optString("label2", ""),
+                    unit2 = o.optString("unit2", ""),
+                    min2 = o.optDouble("min2", 0.0).toFloat(),
+                    max2 = o.optDouble("max2", 100.0).toFloat(),
+                    scale2 = o.optDouble("scale2", 1.0),
+                    red2 = o.optDouble("red2", 0.0).toFloat()
+                )
+                var fixed = if (item.pid.equals("0c", true) && item.max == 6f && item.red <= item.min) item.copy(max = 8f) else item
+                if (fixed.pid.equals("0c", true) && fixed.red <= fixed.min) fixed = fixed.copy(red = 6f)
+                if (fixed.kind == NavItem.INFO && fixed.pid.equals("0c", true)
+                    && (fixed.unit.equals("x1000", true) || fixed.scale == 0.001)) {
+                    fixed = fixed.copy(unit = text(context, R.string.pid_0c_unit, "rpm"), scale = 1.0, decimals = 0)
+                }
+                if (fixed.max <= fixed.min || fixed.w <= 0f || fixed.h <= 0f) return null
+                items.add(fixed)
+            }
+            forms[key] = NavForm(items)
+        }
+        val wide = forms[WIDE]
+        if (wide == null || wide.items.isEmpty()) return null
+        return forms
+    }
+
+    fun parse(text: String, context: Context? = null): NavLayout? {
         try {
             val root = JSONObject(text)
-            val formsJson = root.getJSONObject("forms")
-            val forms = HashMap<String, NavForm>()
-            val keys = formsJson.keys()
-            while (keys.hasNext()) {
-                val key = keys.next()
-                val arr = formsJson.getJSONObject(key).getJSONArray("items")
-                val items = ArrayList<NavItem>()
-                for (i in 0 until arr.length()) {
-                    val o = arr.getJSONObject(i)
-                    val item = NavItem(
-                        id = o.getString("id"),
-                        kind = o.getString("kind"),
-                        pid = o.getString("pid"),
-                        label = o.optString("label", ""),
-                        unit = o.optString("unit", ""),
-                        min = o.optDouble("min", 0.0).toFloat(),
-                        max = o.optDouble("max", 100.0).toFloat(),
-                        scale = o.optDouble("scale", 1.0),
-                        decimals = o.optInt("dec", 0),
-                        x = o.getDouble("x").toFloat(),
-                        y = o.getDouble("y").toFloat(),
-                        w = o.getDouble("w").toFloat(),
-                        h = o.getDouble("h").toFloat(),
-                        size = o.optDouble("size", 0.9).toFloat(),
-                        red = o.optDouble("red", 0.0).toFloat(),
-                        border = o.optString("border", ""),
-                        dialStyle = o.optString("dialStyle", ""),
-                        pid2 = o.optString("pid2", ""),
-                        label2 = o.optString("label2", ""),
-                        unit2 = o.optString("unit2", ""),
-                        min2 = o.optDouble("min2", 0.0).toFloat(),
-                        max2 = o.optDouble("max2", 100.0).toFloat(),
-                        scale2 = o.optDouble("scale2", 1.0),
-                        red2 = o.optDouble("red2", 0.0).toFloat()
-                    )
-                    var fixed = if (item.pid.equals("0c", true) && item.max == 6f && item.red <= item.min) item.copy(max = 8f) else item
-                    if (fixed.pid.equals("0c", true) && fixed.red <= fixed.min) fixed = fixed.copy(red = 6f)
-                    if (fixed.kind == NavItem.INFO && fixed.pid.equals("0c", true)
-                        && (fixed.unit.equals("x1000", true) || fixed.scale == 0.001)) {
-                        fixed = fixed.copy(unit = "об/мин", scale = 1.0, decimals = 0)
-                    }
-                    if (fixed.max <= fixed.min || fixed.w <= 0f || fixed.h <= 0f) return null
-                    items.add(fixed)
+            val forms = parseForms(root.getJSONObject("forms"), context) ?: return null
+
+            val dashes = ArrayList<NavDash>()
+            if (root.has("dashes")) {
+                val darr = root.getJSONArray("dashes")
+                for (i in 0 until darr.length()) {
+                    val o = darr.getJSONObject(i)
+                    val df = parseForms(o.getJSONObject("forms"), context) ?: continue
+                    dashes.add(NavDash(
+                        id = o.optString("id", "d${i + 1}"),
+                        name = o.optString("name", "").ifBlank {
+                            if (context != null) context.getString(R.string.nav_dash_default_fmt, i + 2) else "Gauges ${i + 2}"
+                        },
+                        forms = df
+                    ))
                 }
-                forms[key] = NavForm(items)
             }
-            val wide = forms[WIDE]
-            if (wide == null || wide.items.isEmpty()) return null
 
             val graphs = ArrayList<GraphDef>()
             if (root.has("graphs")) {
@@ -382,7 +540,9 @@ object NavLayoutStore {
                     }
                     graphs.add(GraphDef(
                         id = o.optString("id", "g$i"),
-                        name = o.optString("name", "График ${i + 1}"),
+                        name = o.optString("name", "").ifBlank {
+                            if (context != null) context.getString(R.string.nav_graph_default_fmt, i + 1) else "Graph ${i + 1}"
+                        },
                         pids = pids,
                         colors = colors,
                         windowMin = o.optInt("window", 5),
@@ -413,14 +573,15 @@ object NavLayoutStore {
                 root.optString("theme", ""), root.optString("font", ""),
                 root.optBoolean("ticks", true), root.optBoolean("debug", false), regen,
                 root.optDouble("textScale", 1.0).toFloat()
-                    .coerceIn(NavLayout.MIN_TEXT_SCALE, NavLayout.MAX_TEXT_SCALE)
+                    .coerceIn(NavLayout.MIN_TEXT_SCALE, NavLayout.MAX_TEXT_SCALE),
+                dashes
             )
         } catch (e: Exception) {
             return null
         }
     }
 
-    fun defaultLayout(): NavLayout {
+    fun defaultLayout(context: Context? = null): NavLayout {
         val footer = 0.16f
         val gh = 1f - footer
         val third = 1f / 3f
@@ -436,13 +597,13 @@ object NavLayoutStore {
 
         val wide = NavForm(
             listOf(
-                gauge("g0", "0d", "Скорость", "км/ч", 0f, 240f, 1.0, 0f, 0f, third, gh, 0.95f),
-                gauge("g1", "0c", "Обороты", "x1000", 0f, 8f, 0.001, third, 0f, third, gh, 1.0f, 6f),
-                gauge("g2", "05", "Темп. ОЖ", "°C", 40f, 120f, 1.0, 2f * third, 0f, third, gh, 0.95f),
-                info("i0", "ff9010", "DPF", "%", 0, 0f, gh, fourth, footer),
-                info("i1", "ff9003", "Сажа", "г/л", 2, fourth, gh, fourth, footer),
-                info("i2", "ff9005", "АКПП", "°C", 0, 2f * fourth, gh, fourth, footer),
-                info("i3", "ff9002", "После прожига", "км", 0, 3f * fourth, gh, fourth, footer)
+                gauge("g0", "0d", pidLabel(context, "0d", "Speed"), pidUnit(context, "0d", "km/h"), 0f, 240f, 1.0, 0f, 0f, third, gh, 0.95f),
+                gauge("g1", "0c", pidLabel(context, "0c", "RPM"), "x1000", 0f, 8f, 0.001, third, 0f, third, gh, 1.0f, 6f),
+                gauge("g2", "05", pidLabel(context, "05", "Coolant"), pidUnit(context, "05", "°C"), 40f, 120f, 1.0, 2f * third, 0f, third, gh, 0.95f),
+                info("i0", "ff9010", "DPF", pidUnit(context, "ff9010", "%"), 0, 0f, gh, fourth, footer),
+                info("i1", "ff9003", pidLabel(context, "ff9003", "Soot"), pidUnit(context, "ff9003", "g/L"), 2, fourth, gh, fourth, footer),
+                info("i2", "ff9005", pidLabel(context, "ff9005", "Transm"), pidUnit(context, "ff9005", "°C"), 0, 2f * fourth, gh, fourth, footer),
+                info("i3", "ff9002", pidLabel(context, "ff9002", "Regen dist"), pidUnit(context, "ff9002", "km"), 0, 3f * fourth, gh, fourth, footer)
             )
         )
         val narrowRow = 1f / 7f
@@ -450,20 +611,20 @@ object NavLayoutStore {
             NavItem(id, NavItem.INFO, pid, label, unit, 0f, 1f, scale, decimals, 0f, row * narrowRow, 1f, narrowRow, 1f, 0f, "square")
         val narrow = NavForm(
             listOf(
-                narrowInfo("i0", "0d", "Скорость", "км/ч", 0, 0),
-                narrowInfo("i1", "0c", "Обороты", "об/мин", 0, 1),
-                narrowInfo("i2", "05", "Темп. ОЖ", "°C", 0, 2),
-                narrowInfo("i3", "ff9010", "DPF", "%", 0, 3),
-                narrowInfo("i4", "ff9003", "Сажа", "г/л", 2, 4),
-                narrowInfo("i5", "ff9005", "АКПП", "°C", 0, 5),
-                narrowInfo("i6", "ff9002", "После прожига", "км", 0, 6)
+                narrowInfo("i0", "0d", pidLabel(context, "0d", "Speed"), pidUnit(context, "0d", "km/h"), 0, 0),
+                narrowInfo("i1", "0c", pidLabel(context, "0c", "RPM"), pidUnit(context, "0c", "rpm"), 0, 1),
+                narrowInfo("i2", "05", pidLabel(context, "05", "Coolant"), pidUnit(context, "05", "°C"), 0, 2),
+                narrowInfo("i3", "ff9010", "DPF", pidUnit(context, "ff9010", "%"), 0, 3),
+                narrowInfo("i4", "ff9003", pidLabel(context, "ff9003", "Soot"), pidUnit(context, "ff9003", "g/L"), 2, 4),
+                narrowInfo("i5", "ff9005", pidLabel(context, "ff9005", "Transm"), pidUnit(context, "ff9005", "°C"), 0, 5),
+                narrowInfo("i6", "ff9002", pidLabel(context, "ff9002", "Regen dist"), pidUnit(context, "ff9002", "km"), 0, 6)
             )
         )
         return NavLayout(1.15f, mapOf(WIDE to wide, NARROW to narrow), emptyList(), "", "")
     }
 
     /** Шаблон «Трасса»: два крупных прибора (обороты и скорость), трек и основные температуры/DPF. */
-    fun presetHighway(): NavLayout {
+    fun presetHighway(context: Context? = null): NavLayout {
         val footer = 0.18f
         val gh = 1f - footer
         fun gauge(
@@ -473,47 +634,59 @@ object NavLayoutStore {
         fun info(id: String, pid: String, label: String, unit: String, decimals: Int, x: Float, y: Float, w: Float, h: Float, red: Float = 0f) =
             NavItem(id, NavItem.INFO, pid, label, unit, 0f, 1f, 1.0, decimals, x, y, w, h, 1f, red, "square")
 
+        val track = text(context, R.string.nav_media_default_label, "Track")
+        val rpmLabel = pidLabel(context, "0c", "RPM")
+        val speedLabel = pidLabel(context, "0d", "Speed")
+        val speedUnit = pidUnit(context, "0d", "km/h")
+        val coolantLabel = pidLabel(context, "05", "Coolant")
+        val tempUnit = pidUnit(context, "05", "°C")
+        val dpfUnit = pidUnit(context, "ff9010", "%")
         val wide = NavForm(
             listOf(
-                gauge("g0", "0c", "Обороты", "x1000", 0f, 8f, 0.001, 0f, 0f, 0.5f, gh, 0.98f, 6f),
-                gauge("g1", "0d", "Скорость", "км/ч", 0f, 240f, 1.0, 0.5f, 0f, 0.5f, gh, 0.98f),
-                NavItem("m0", NavItem.MEDIA, "media_title", "Трек", "", 0f, 1f, 1.0, 0, 0f, gh, 0.5f, footer, 1f, 0f, "square"),
-                info("i0", "05", "Темп. ОЖ", "°C", 0, 0.5f, gh, 0.25f, footer, 105f),
-                info("i1", "ff9010", "DPF", "%", 0, 0.75f, gh, 0.25f, footer, 95f)
+                gauge("g0", "0c", rpmLabel, "x1000", 0f, 8f, 0.001, 0f, 0f, 0.5f, gh, 0.98f, 6f),
+                gauge("g1", "0d", speedLabel, speedUnit, 0f, 240f, 1.0, 0.5f, 0f, 0.5f, gh, 0.98f),
+                NavItem("m0", NavItem.MEDIA, "media_title", track, "", 0f, 1f, 1.0, 0, 0f, gh, 0.5f, footer, 1f, 0f, "square"),
+                info("i0", "05", coolantLabel, tempUnit, 0, 0.5f, gh, 0.25f, footer, 105f),
+                info("i1", "ff9010", "DPF", dpfUnit, 0, 0.75f, gh, 0.25f, footer, 95f)
             )
         )
         val narrow = NavForm(
             listOf(
-                gauge("g0", "0d", "Скорость", "км/ч", 0f, 240f, 1.0, 0f, 0f, 1f, 0.52f, 0.95f),
-                NavItem("m0", NavItem.MEDIA, "media_title", "Трек", "", 0f, 1f, 1.0, 0, 0f, 0.52f, 1f, 0.16f, 1f, 0f, "square"),
-                info("i0", "05", "Темп. ОЖ", "°C", 0, 0f, 0.68f, 0.5f, 0.32f, 105f),
-                info("i1", "ff9010", "DPF", "%", 0, 0.5f, 0.68f, 0.5f, 0.32f, 95f)
+                gauge("g0", "0d", speedLabel, speedUnit, 0f, 240f, 1.0, 0f, 0f, 1f, 0.52f, 0.95f),
+                NavItem("m0", NavItem.MEDIA, "media_title", track, "", 0f, 1f, 1.0, 0, 0f, 0.52f, 1f, 0.16f, 1f, 0f, "square"),
+                info("i0", "05", coolantLabel, tempUnit, 0, 0f, 0.68f, 0.5f, 0.32f, 105f),
+                info("i1", "ff9010", "DPF", dpfUnit, 0, 0.5f, 0.68f, 0.5f, 0.32f, 95f)
             )
         )
         return NavLayout(1.15f, mapOf(WIDE to wide, NARROW to narrow), emptyList(), "", "")
     }
 
     /** Шаблон «Минимализм»: крупный спидометр по центру и две плитки (ОЖ и DPF). */
-    fun presetMinimal(): NavLayout {
+    fun presetMinimal(context: Context? = null): NavLayout {
+        val speedLabel = pidLabel(context, "0d", "Speed")
+        val speedUnit = pidUnit(context, "0d", "km/h")
+        val coolantLabel = pidLabel(context, "05", "Coolant")
+        val tempUnit = pidUnit(context, "05", "°C")
+        val dpfUnit = pidUnit(context, "ff9010", "%")
         val wide = NavForm(
             listOf(
-                NavItem("g0", NavItem.GAUGE, "0d", "Скорость", "км/ч", 0f, 240f, 1.0, 0, 0.2f, 0f, 0.6f, 0.80f, 1f, 0f, "circle"),
-                NavItem("i0", NavItem.INFO, "05", "Темп. ОЖ", "°C", 0f, 1f, 1.0, 0, 0f, 0.80f, 0.5f, 0.20f, 1f, 105f, "square"),
-                NavItem("i1", NavItem.INFO, "ff9010", "DPF", "%", 0f, 1f, 1.0, 0, 0.5f, 0.80f, 0.5f, 0.20f, 1f, 95f, "square")
+                NavItem("g0", NavItem.GAUGE, "0d", speedLabel, speedUnit, 0f, 240f, 1.0, 0, 0.2f, 0f, 0.6f, 0.80f, 1f, 0f, "circle"),
+                NavItem("i0", NavItem.INFO, "05", coolantLabel, tempUnit, 0f, 1f, 1.0, 0, 0f, 0.80f, 0.5f, 0.20f, 1f, 105f, "square"),
+                NavItem("i1", NavItem.INFO, "ff9010", "DPF", dpfUnit, 0f, 1f, 1.0, 0, 0.5f, 0.80f, 0.5f, 0.20f, 1f, 95f, "square")
             )
         )
         val narrow = NavForm(
             listOf(
-                NavItem("g0", NavItem.GAUGE, "0d", "Скорость", "км/ч", 0f, 240f, 1.0, 0, 0f, 0f, 1f, 0.64f, 0.95f, 0f, "circle"),
-                NavItem("i0", NavItem.INFO, "05", "Темп. ОЖ", "°C", 0f, 1f, 1.0, 0, 0f, 0.64f, 0.5f, 0.36f, 1f, 105f, "square"),
-                NavItem("i1", NavItem.INFO, "ff9010", "DPF", "%", 0f, 1f, 1.0, 0, 0.5f, 0.64f, 0.5f, 0.36f, 1f, 95f, "square")
+                NavItem("g0", NavItem.GAUGE, "0d", speedLabel, speedUnit, 0f, 240f, 1.0, 0, 0f, 0f, 1f, 0.64f, 0.95f, 0f, "circle"),
+                NavItem("i0", NavItem.INFO, "05", coolantLabel, tempUnit, 0f, 1f, 1.0, 0, 0f, 0.64f, 0.5f, 0.36f, 1f, 105f, "square"),
+                NavItem("i1", NavItem.INFO, "ff9010", "DPF", dpfUnit, 0f, 1f, 1.0, 0, 0.5f, 0.64f, 0.5f, 0.36f, 1f, 95f, "square")
             )
         )
         return NavLayout(1.15f, mapOf(WIDE to wide, NARROW to narrow), emptyList(), "", "")
     }
 
     /** Универсальный шаблон OBD-II (стандартные PID без привязки к Mazda/DPF). */
-    fun universalLayout(): NavLayout {
+    fun universalLayout(context: Context? = null): NavLayout {
         val footer = 0.16f
         val gh = 1f - footer
         val third = 1f / 3f
@@ -529,13 +702,13 @@ object NavLayoutStore {
 
         val wide = NavForm(
             listOf(
-                gauge("g0", "0d", "Скорость", "км/ч", 0f, 240f, 1.0, 0f, 0f, third, gh, 0.95f),
-                gauge("g1", "0c", "Обороты", "x1000", 0f, 8f, 0.001, third, 0f, third, gh, 1.0f, 6f),
-                gauge("g2", "05", "Темп. ОЖ", "°C", 40f, 120f, 1.0, 2f * third, 0f, third, gh, 0.95f, 105f),
-                info("i0", "04", "Нагрузка", "%", 0, 0f, gh, fourth, footer),
-                info("i1", "0b", "Впуск MAP", "кПа", 0, fourth, gh, fourth, footer),
-                info("i2", "0f", "Воздух", "°C", 0, 2f * fourth, gh, fourth, footer),
-                info("i3", "42", "Бортсеть", "В", 1, 3f * fourth, gh, fourth, footer)
+                gauge("g0", "0d", pidLabel(context, "0d", "Speed"), pidUnit(context, "0d", "km/h"), 0f, 240f, 1.0, 0f, 0f, third, gh, 0.95f),
+                gauge("g1", "0c", pidLabel(context, "0c", "RPM"), "x1000", 0f, 8f, 0.001, third, 0f, third, gh, 1.0f, 6f),
+                gauge("g2", "05", pidLabel(context, "05", "Coolant"), pidUnit(context, "05", "°C"), 40f, 120f, 1.0, 2f * third, 0f, third, gh, 0.95f, 105f),
+                info("i0", "04", pidLabel(context, "04", "Load"), pidUnit(context, "04", "%"), 0, 0f, gh, fourth, footer),
+                info("i1", "0b", pidLabel(context, "0b", "Intake"), pidUnit(context, "0b", "kPa"), 0, fourth, gh, fourth, footer),
+                info("i2", "0f", pidLabel(context, "0f", "IAT"), pidUnit(context, "0f", "°C"), 0, 2f * fourth, gh, fourth, footer),
+                info("i3", "42", pidLabel(context, "42", "Battery"), pidUnit(context, "42", "V"), 1, 3f * fourth, gh, fourth, footer)
             )
         )
         val narrowRow = 1f / 7f
@@ -543,13 +716,13 @@ object NavLayoutStore {
             NavItem(id, NavItem.INFO, pid, label, unit, 0f, 1f, 1.0, decimals, 0f, row * narrowRow, 1f, narrowRow, 1f, red, "square")
         val narrow = NavForm(
             listOf(
-                narrowInfo("i0", "0d", "Скорость", "км/ч", 0, 0),
-                narrowInfo("i1", "0c", "Обороты", "об/мин", 0, 1),
-                narrowInfo("i2", "05", "Темп. ОЖ", "°C", 0, 2, 105f),
-                narrowInfo("i3", "04", "Нагрузка", "%", 0, 3),
-                narrowInfo("i4", "0b", "Впуск MAP", "кПа", 0, 4),
-                narrowInfo("i5", "0f", "Воздух", "°C", 0, 5),
-                narrowInfo("i6", "42", "Бортсеть", "В", 1, 6)
+                narrowInfo("i0", "0d", pidLabel(context, "0d", "Speed"), pidUnit(context, "0d", "km/h"), 0, 0),
+                narrowInfo("i1", "0c", pidLabel(context, "0c", "RPM"), pidUnit(context, "0c", "rpm"), 0, 1),
+                narrowInfo("i2", "05", pidLabel(context, "05", "Coolant"), pidUnit(context, "05", "°C"), 0, 2, 105f),
+                narrowInfo("i3", "04", pidLabel(context, "04", "Load"), pidUnit(context, "04", "%"), 0, 3),
+                narrowInfo("i4", "0b", pidLabel(context, "0b", "Intake"), pidUnit(context, "0b", "kPa"), 0, 4),
+                narrowInfo("i5", "0f", pidLabel(context, "0f", "IAT"), pidUnit(context, "0f", "°C"), 0, 5),
+                narrowInfo("i6", "42", pidLabel(context, "42", "Battery"), pidUnit(context, "42", "V"), 1, 6)
             )
         )
         return NavLayout(1.15f, mapOf(WIDE to wide, NARROW to narrow), emptyList(), "", "")

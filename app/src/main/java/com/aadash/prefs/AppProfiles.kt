@@ -36,7 +36,7 @@ object AppProfiles {
         try {
             val prefs = context.applicationContext.getSharedPreferences(navPrefsName(UNIVERSAL_ID), Context.MODE_PRIVATE)
             if (!prefs.contains("layout_json")) {
-                val json = com.aadash.nav.NavLayoutStore.toJson(com.aadash.nav.NavLayoutStore.universalLayout())
+                val json = com.aadash.nav.NavLayoutStore.toJson(com.aadash.nav.NavLayoutStore.universalLayout(context))
                 prefs.edit().putString("layout_json", json).apply()
             }
         } catch (_: Exception) { }

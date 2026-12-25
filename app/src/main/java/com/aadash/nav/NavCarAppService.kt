@@ -198,9 +198,9 @@ class NavScreen(carContext: CarContext) : Screen(carContext) {
         @Volatile var currentIndex: Int = 0
     }
 
-    fun screenCount(): Int = 1 + NavLayoutStore.layout.graphs.size
+    fun screenCount(): Int = NavLayoutStore.screenCount()
 
-    private fun screenName(i: Int): String = if (i == 0) "Приборы" else NavLayoutStore.layout.graphs.getOrNull(i - 1)?.name ?: "График $i"
+    private fun screenName(i: Int): String = NavLayoutStore.screenName(carContext, i)
 
     override fun onGetTemplate(): Template {
         val exit = Action.Builder()

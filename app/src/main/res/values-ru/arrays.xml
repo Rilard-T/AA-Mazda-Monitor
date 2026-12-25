@@ -28,4 +28,9 @@
         <item>Тест</item>
         <item>Bolt</item>
     </string-array>
+    <string-array name="app_theme_mode_entries">
+        <item>Системная</item>
+        <item>Светлая</item>
+        <item>Тёмная</item>
+    </string-array>
 </resources>

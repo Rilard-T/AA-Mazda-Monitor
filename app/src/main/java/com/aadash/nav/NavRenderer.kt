@@ -246,20 +246,23 @@ class NavRenderer(context: Context) : SurfaceCallback {
 
             painter.pxScale = NavPainter.scaleFor(tr - tl, tb - tt)
             val idx = NavScreen.currentIndex
-            if (idx <= 0 || layout.graphs.isEmpty()) {
+            val dashCount = NavLayoutStore.dashCount()
+            if (idx < dashCount || layout.graphs.isEmpty()) {
                 val narrow = (tr - tl) < (tb - tt) * layout.narrowAspect
-                val form = layout.form(if (narrow) NavLayoutStore.NARROW else NavLayoutStore.WIDE)
+                val form = layout.formForDash(idx.coerceAtLeast(0), if (narrow) NavLayoutStore.NARROW else NavLayoutStore.WIDE)
+                    ?: layout.form(if (narrow) NavLayoutStore.NARROW else NavLayoutStore.WIDE)
                 val tau = if (ecoMode) 0.14f else 0.12f
                 val k = 1f - exp(-dt / tau)
                 for (item in form.items) {
+                    val statePrefix = "d$idx:"
                     if (item.kind == NavItem.GAUGE) {
-                        val gs = states.getOrPut(item.id) { GaugeState(item.min) }
+                        val gs = states.getOrPut(statePrefix + item.id) { GaugeState(item.min) }
                         val raw = NavData.get(item.pid)
                         gs.has = raw != null
                         val goal = if (raw != null) (raw * item.scale).toFloat() else item.min
                         gs.shown += (goal - gs.shown) * k
                         if (item.dialStyle == NavItem.DIAL_HALF_DUAL && item.pid2.isNotBlank()) {
-                            val gs2 = states.getOrPut("${item.id}_2") { GaugeState(item.min2) }
+                            val gs2 = states.getOrPut("${statePrefix}${item.id}_2") { GaugeState(item.min2) }
                             val raw2 = NavData.get(item.pid2)
                             gs2.has = raw2 != null
                             val goal2 = if (raw2 != null) (raw2 * item.scale2).toFloat() else item.min2
@@ -278,7 +281,7 @@ class NavRenderer(context: Context) : SurfaceCallback {
                     }
                 }
             } else {
-                val g = layout.graphs.getOrNull(idx - 1)
+                val g = layout.graphs.getOrNull(idx - dashCount)
                 if (g != null) painter.graph(c, area, g)
             }
             val linkState = if (com.aadash.stats.BuildConfig.SIMULATE_METRICS && com.aadash.obd.ObdBridgeService.linkState() == com.aadash.obd.ObdBridgeService.LINK_OFF) {

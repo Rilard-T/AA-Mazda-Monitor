@@ -165,4 +165,21 @@
     <string name="nav_dial_half_right">Половина шкалы (справа)</string>
     <string name="nav_dial_half_dual">Двойная полушкала (2 датчика)</string>
     <string name="nav_item_sensor2">Второй датчик…</string>
+    <string name="nav_back">Назад</string>
+    <string name="nav_screens_title">Экраны</string>
+    <string name="nav_graph_window_fmt">%1$d мин</string>
+    <string name="nav_export_layout">Экспорт раскладки (файл JSON)</string>
+    <string name="nav_export_layout_summary">Сохранить текущую раскладку приборов в файл — его можно править на ПК</string>
+    <string name="nav_import_layout">Импорт раскладки (файл JSON)</string>
+    <string name="nav_import_layout_summary">Загрузить раскладку из файла вместо текущей</string>
+    <string name="nav_layout_exported">Раскладка экспортирована</string>
+    <string name="nav_layout_imported">Раскладка импортирована</string>
+    <string name="nav_layout_invalid">Это не файл раскладки AA Dash Nav</string>
+    <string name="nav_dash_current_fmt">Раскладка: %1$s</string>
+    <string name="nav_dash_default_fmt">Приборы %1$d</string>
+    <string name="nav_dash_title">Раскладки приборов</string>
+    <string name="nav_add_layout">+ Добавить раскладку</string>
+    <string name="nav_dash_added">Раскладка добавлена</string>
+    <string name="nav_dash_deleted">Раскладка удалена</string>
+    <string name="nav_layout_name_hint">Название раскладки</string>
 </resources>

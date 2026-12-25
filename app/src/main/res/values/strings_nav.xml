@@ -165,4 +165,21 @@
     <string name="nav_dial_half_right">Half scale (right)</string>
     <string name="nav_dial_half_dual">Dual half scale (2 sensors)</string>
     <string name="nav_item_sensor2">Second sensor…</string>
+    <string name="nav_back">Back</string>
+    <string name="nav_screens_title">Screens</string>
+    <string name="nav_graph_window_fmt">%1$d min</string>
+    <string name="nav_export_layout">Export layout (JSON file)</string>
+    <string name="nav_export_layout_summary">Save the current gauge layout to a file you can edit on a PC</string>
+    <string name="nav_import_layout">Import layout (JSON file)</string>
+    <string name="nav_import_layout_summary">Load a layout from a file and replace the current one</string>
+    <string name="nav_layout_exported">Layout exported</string>
+    <string name="nav_layout_imported">Layout imported</string>
+    <string name="nav_layout_invalid">This file is not an AA Dash Nav layout</string>
+    <string name="nav_dash_current_fmt">Layout: %1$s</string>
+    <string name="nav_dash_default_fmt">Gauges %1$d</string>
+    <string name="nav_dash_title">Gauge layouts</string>
+    <string name="nav_add_layout">+ Add layout</string>
+    <string name="nav_dash_added">Layout added</string>
+    <string name="nav_dash_deleted">Layout deleted</string>
+    <string name="nav_layout_name_hint">Layout name</string>
 </resources>

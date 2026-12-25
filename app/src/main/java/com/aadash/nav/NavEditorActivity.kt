@@ -58,6 +58,11 @@ class NavEditorActivity : AppCompatActivity() {
     private var regenBanner: RegenBanner = RegenBanner.DEFAULT
     private var textScale = 1f
     private var graphs: ArrayList<GraphDef> = ArrayList()
+    /** Дополнительные раскладки-экраны приборов; [dashIndex] — какая редактируется (0 — основная). */
+    private var dashes: ArrayList<NavDash> = ArrayList()
+    private var mainForms: Map<String, NavForm> = emptyMap()
+    private var dashIndex = 0
+    private var dashBtn: MaterialButton? = null
 
     private lateinit var editor: NavEditorView
     private var info: TextView? = null
@@ -125,10 +130,21 @@ class NavEditorActivity : AppCompatActivity() {
         const val M_RESET = 9
     }
 
-    private fun currentLayout(): NavLayout {
+    private fun snapshotForms(): Map<String, NavForm> {
         val map = HashMap<String, NavForm>()
         for ((key, list) in forms) map[key] = NavForm(ArrayList(list))
-        return NavLayout(narrowAspect, map, ArrayList(graphs), themeName, fontName, ticksOn, debugOn, regenBanner, textScale)
+        return map
+    }
+
+    private fun currentLayout(): NavLayout {
+        val snap = snapshotForms()
+        val main = if (dashIndex == 0) snap else mainForms
+        if (dashIndex == 0) mainForms = snap
+        val dashList = ArrayList<NavDash>()
+        for ((i, d) in dashes.withIndex()) {
+            dashList.add(if (i == dashIndex - 1) d.copy(forms = snap) else d)
+        }
+        return NavLayout(narrowAspect, main, ArrayList(graphs), themeName, fontName, ticksOn, debugOn, regenBanner, textScale, dashList)
     }
 
     private fun currentJson(): String = NavLayoutStore.toJson(currentLayout())
@@ -137,6 +153,9 @@ class NavEditorActivity : AppCompatActivity() {
         forms.clear()
         val layout = NavLayoutStore.layout
         for ((key, form) in layout.forms) forms[key] = ArrayList(form.items)
+        mainForms = snapshotForms()
+        dashes = ArrayList(layout.dashes)
+        dashIndex = 0
         narrowAspect = layout.narrowAspect
         themeName = layout.theme
         fontName = layout.font
@@ -291,6 +310,8 @@ class NavEditorActivity : AppCompatActivity() {
 
         // Группа «Форма»
         addGroup(getString(R.string.nav_group_form), true) { g ->
+            dashBtn = mkBtn(dashLabel()) { manageDashes() }
+            g.addView(dashBtn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             val wideBtn = mkBtn(getString(R.string.nav_form_wide)) { formKey = NavLayoutStore.WIDE; applyForm() }
             val narrowBtn = mkBtn(getString(R.string.nav_form_narrow)) { formKey = NavLayoutStore.NARROW; applyForm() }
             stateBtn(wideBtn) { formKey == NavLayoutStore.WIDE }
@@ -822,7 +843,7 @@ class NavEditorActivity : AppCompatActivity() {
     }
 
     private fun applyForm() {
-        if (forms[formKey] == null) forms[formKey] = ArrayList(NavLayoutStore.defaultLayout().form(formKey).items)
+        if (forms[formKey] == null) forms[formKey] = ArrayList(NavLayoutStore.defaultLayout(this).form(formKey).items)
         editor.formKey = formKey
         editor.selectedId = null
         editor.aspect = currentAspect()
@@ -831,6 +852,100 @@ class NavEditorActivity : AppCompatActivity() {
         updateInfo()
         updatePreviewSwitch()
         refreshStateButtons()
+        dashBtn?.text = dashLabel()
+    }
+
+    private fun dashName(index: Int): String =
+        if (index <= 0) getString(R.string.nav_gauges_tab)
+        else dashes.getOrNull(index - 1)?.name?.takeIf { it.isNotBlank() }
+            ?: getString(R.string.nav_dash_default_fmt, index + 1)
+
+    private fun dashLabel(): String = getString(R.string.nav_dash_current_fmt, dashName(dashIndex))
+
+    /** Переключить редактируемую раскладку, сохранив правки текущей. */
+    private fun loadDash(index: Int) {
+        val target = index.coerceIn(0, dashes.size)
+        if (target == dashIndex) return
+        val snap = snapshotForms()
+        if (dashIndex == 0) mainForms = snap else {
+            val i = dashIndex - 1
+            if (i in dashes.indices) dashes[i] = dashes[i].copy(forms = snap)
+        }
+        dashIndex = target
+        val src = if (dashIndex == 0) mainForms else dashes[dashIndex - 1].forms
+        forms.clear()
+        for ((key, form) in src) forms[key] = ArrayList(form.items)
+        editor.selectedId = null
+        applyForm()
+        updateInfo()
+    }
+
+    private fun manageDashes() {
+        val count = 1 + dashes.size
+        val items = ArrayList<String>()
+        for (i in 0 until count) items.add((if (i == dashIndex) "● " else "") + dashName(i))
+        items.add(getString(R.string.nav_add_layout))
+        val renameIdx = items.size
+        val deleteIdx = items.size + 1
+        if (dashIndex > 0) {
+            items.add(getString(R.string.nav_rename))
+            items.add(getString(R.string.nav_delete))
+        }
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.nav_dash_title))
+            .setItems(items.toTypedArray()) { _, which ->
+                when {
+                    which < count -> loadDash(which)
+                    which == count -> addDash()
+                    which == renameIdx -> renameDash()
+                    which == deleteIdx -> deleteDash()
+                }
+            }
+            .setNegativeButton(getString(R.string.nav_cancel), null)
+            .show()
+    }
+
+    /** Новая раскладка: копия текущей формы с новым именем и своим экраном. */
+    private fun addDash() {
+        val snap = snapshotForms()
+        val formsCopy = HashMap<String, NavForm>()
+        for ((k, f) in snap) formsCopy[k] = NavForm(ArrayList(f.items))
+        dashes.add(NavDash("d" + System.currentTimeMillis(), getString(R.string.nav_dash_default_fmt, dashes.size + 2), formsCopy))
+        loadDash(dashes.size)
+        dashBtn?.text = dashLabel()
+        updateInfo()
+        Toast.makeText(this, getString(R.string.nav_dash_added), Toast.LENGTH_SHORT).show()
+    }
+
+    private fun renameDash() {
+        if (dashIndex <= 0) return
+        val d = dashes.getOrNull(dashIndex - 1) ?: return
+        val input = EditText(this)
+        input.hint = getString(R.string.nav_layout_name_hint)
+        input.setText(d.name)
+        AlertDialog.Builder(this)
+            .setTitle(R.string.nav_rename)
+            .setView(input)
+            .setPositiveButton(R.string.nav_apply) { _, _ ->
+                val name = input.text.toString().trim().ifBlank { d.name }
+                dashes[dashIndex - 1] = d.copy(name = name)
+                dashBtn?.text = dashLabel()
+                updateInfo()
+            }
+            .setNegativeButton(R.string.nav_cancel, null)
+            .show()
+    }
+
+    private fun deleteDash() {
+        if (dashIndex <= 0) return
+        dashes.removeAt(dashIndex - 1)
+        dashIndex = 0
+        forms.clear()
+        for ((key, form) in mainForms) forms[key] = ArrayList(form.items)
+        editor.selectedId = null
+        applyForm()
+        updateInfo()
+        Toast.makeText(this, getString(R.string.nav_dash_deleted), Toast.LENGTH_SHORT).show()
     }
 
     private fun togglePreview() {
@@ -1458,10 +1573,10 @@ class NavEditorActivity : AppCompatActivity() {
             .setTitle(getString(R.string.nav_preset_layout))
             .setItems(names) { _, which ->
                 val layout = when (which) {
-                    1 -> NavLayoutStore.universalLayout()
-                    2 -> NavLayoutStore.presetHighway()
-                    3 -> NavLayoutStore.presetMinimal()
-                    else -> NavLayoutStore.defaultLayout()
+                    1 -> NavLayoutStore.universalLayout(this)
+                    2 -> NavLayoutStore.presetHighway(this)
+                    3 -> NavLayoutStore.presetMinimal(this)
+                    else -> NavLayoutStore.defaultLayout(this)
                 }
                 forms[formKey] = ArrayList(layout.form(formKey).items)
                 editor.selectedId = null

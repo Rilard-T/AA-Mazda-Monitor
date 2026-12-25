@@ -593,4 +593,9 @@
     <string name="icon_credits">Источники иконок</string>
     <string name="eco_mode_title">Экономичный режим</string>
     <string name="eco_mode_summary">Реже обновляет приборы и графики для экономии батареи</string>
+    <string name="accent_reset">Сброс</string>
+    <string name="accent_title">Акцентный цвет</string>
+    <string name="media_access_already">Доступ уже включён</string>
+    <string name="profile_name_invalid">Имя занято или пустое</string>
+    <string name="credits_version">Версия %1$s</string>
 </resources>

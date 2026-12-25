@@ -7,13 +7,14 @@ import androidx.car.app.model.ItemList
 import androidx.car.app.model.ListTemplate
 import androidx.car.app.model.Row
 import androidx.car.app.model.Template
+import com.aadash.stats.R
 
 class NavScreensScreen(carContext: CarContext, private val navScreen: NavScreen) : Screen(carContext) {
     override fun onGetTemplate(): Template {
         val listBuilder = ItemList.Builder()
         val count = navScreen.screenCount()
         for (i in 0 until count) {
-            val name = if (i == 0) "Приборы" else NavLayoutStore.layout.graphs.getOrNull(i - 1)?.name ?: "График $i"
+            val name = NavLayoutStore.screenName(carContext, i)
             val row = Row.Builder()
                 .setTitle(name)
                 .setOnClickListener {
@@ -26,13 +27,13 @@ class NavScreensScreen(carContext: CarContext, private val navScreen: NavScreen)
         }
 
         val back = Action.Builder()
-            .setTitle("Назад")
+            .setTitle(carContext.getString(R.string.nav_back))
             .setOnClickListener { screenManager.pop() }
             .build()
 
         return ListTemplate.Builder()
             .setSingleList(listBuilder.build())
-            .setTitle("Экраны")
+            .setTitle(carContext.getString(R.string.nav_screens_title))
             .setHeaderAction(back)
             .build()
     }

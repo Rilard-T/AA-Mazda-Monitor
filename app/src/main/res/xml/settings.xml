@@ -25,7 +25,7 @@
         <com.aadash.prefs.AccentPreference
             android:key="app_accent_picker"
             android:persistent="false"
-            android:title="Акцентный цвет"
+            android:title="@string/accent_title"
             app:iconSpaceReserved="true" />
     </PreferenceCategory>
 
@@ -38,6 +38,16 @@
             android:persistent="false"
             android:title="@string/nav_editor_title"
             android:summary="@string/nav_editor_summary" />
+        <Preference
+            android:key="export_layout"
+            android:persistent="false"
+            android:title="@string/nav_export_layout"
+            android:summary="@string/nav_export_layout_summary" />
+        <Preference
+            android:key="import_layout"
+            android:persistent="false"
+            android:title="@string/nav_import_layout"
+            android:summary="@string/nav_import_layout_summary" />
         <Preference
             android:key="media_access"
             android:persistent="false"

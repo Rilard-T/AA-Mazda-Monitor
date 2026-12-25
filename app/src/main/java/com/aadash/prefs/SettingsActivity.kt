@@ -368,6 +368,26 @@ class SettingsActivity : AppCompatActivity(),
         regenExportLauncher.launch("regen-log.csv")
     }
 
+    /** Экспорт раскладки приборов в читаемый JSON-файл для правки на ПК. */
+    fun exportLayout() {
+        layoutExportLauncher.launch("aa-nav-layout.json")
+    }
+
+    /** Импорт раскладки приборов из JSON-файла (текущая раскладка заменяется). */
+    fun importLayout() {
+        layoutImportLauncher.launch("*/*")
+    }
+
+    private fun layoutExportJson(): String {
+        com.aadash.nav.NavLayoutStore.load(applicationContext)
+        val compact = com.aadash.nav.NavLayoutStore.toJson(com.aadash.nav.NavLayoutStore.layout)
+        return try {
+            org.json.JSONObject(compact).toString(2)
+        } catch (e: Exception) {
+            compact
+        }
+    }
+
     fun importRegenLog() {
         regenImportLauncher.launch("text/plain")
     }
@@ -427,7 +447,7 @@ class SettingsActivity : AppCompatActivity(),
                     getSharedPreferences(AppProfiles.obdPrefsName(applicationContext), MODE_PRIVATE)
                 ).importText(backup.regenLog)
                 backup.navLayout.takeIf { it.isNotBlank() }?.let { layout ->
-                    com.aadash.nav.NavLayoutStore.parse(layout)?.let { parsed ->
+                    com.aadash.nav.NavLayoutStore.parseAndLocalize(applicationContext, layout)?.let { parsed ->
                         com.aadash.nav.NavLayoutStore.save(applicationContext, parsed)
                     }
                 }
@@ -464,6 +484,39 @@ class SettingsActivity : AppCompatActivity(),
                     if (ok) R.string.regen_exported else R.string.export_failed,
                     Toast.LENGTH_SHORT
                 ).show()
+            }
+        }
+    }
+
+    private val layoutExportLauncher = registerForActivityResult(TextExportContract()) { uri: Uri? ->
+        if (uri == null) return@registerForActivityResult
+        lifecycleScope.launch(Dispatchers.IO) {
+            val ok = runCatching {
+                val json = layoutExportJson()
+                contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray(Charsets.UTF_8)) } != null
+            }.getOrDefault(false)
+            runOnUiThread {
+                Toast.makeText(
+                    baseContext,
+                    if (ok) R.string.nav_layout_exported else R.string.export_failed,
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
+
+    private val layoutImportLauncher = registerForActivityResult(ImportFileContract()) { uri: Uri? ->
+        if (uri == null) return@registerForActivityResult
+        lifecycleScope.launch(Dispatchers.IO) {
+            val parsed = runCatching {
+                val text = contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
+                    ?: return@runCatching null
+                com.aadash.nav.NavLayoutStore.parseAndLocalize(applicationContext, text)
+            }.getOrNull()
+            if (parsed != null) com.aadash.nav.NavLayoutStore.save(applicationContext, parsed)
+            runOnUiThread {
+                val msg = if (parsed == null) getString(R.string.nav_layout_invalid) else getString(R.string.nav_layout_imported)
+                Toast.makeText(baseContext, msg, Toast.LENGTH_LONG).show()
             }
         }
     }

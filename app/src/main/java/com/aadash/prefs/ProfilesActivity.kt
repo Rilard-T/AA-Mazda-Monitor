@@ -83,7 +83,7 @@ class ProfilesFragment : PreferenceFragmentCompat() {
                     val name = input.text.toString()
                     val id = AppProfiles.create(ctx, name)
                     if (id == null) {
-                        Toast.makeText(ctx, "Имя занято или пустое", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(ctx, getString(R.string.profile_name_invalid), Toast.LENGTH_SHORT).show()
                     } else {
                         Toast.makeText(ctx, getString(R.string.profile_created), Toast.LENGTH_SHORT).show()
                         refreshActiveList(active)
@@ -117,7 +117,7 @@ class ProfilesFragment : PreferenceFragmentCompat() {
                                 Toast.makeText(ctx, getString(R.string.profile_renamed), Toast.LENGTH_SHORT).show()
                                 refreshActiveList(active)
                             } else {
-                                Toast.makeText(ctx, "Имя занято или пустое", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(ctx, getString(R.string.profile_name_invalid), Toast.LENGTH_SHORT).show()
                             }
                         }
                         .setNegativeButton(android.R.string.cancel, null)

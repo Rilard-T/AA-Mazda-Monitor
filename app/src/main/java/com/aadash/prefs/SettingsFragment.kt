@@ -24,6 +24,14 @@ class SettingsFragment : PreferenceFragmentCompat() {
             startActivity(Intent(requireContext(), ProfilesActivity::class.java))
             true
         }
+        findPreference<Preference>("export_layout")?.setOnPreferenceClickListener {
+            (requireActivity() as SettingsActivity).exportLayout()
+            true
+        }
+        findPreference<Preference>("import_layout")?.setOnPreferenceClickListener {
+            (requireActivity() as SettingsActivity).importLayout()
+            true
+        }
         findPreference<Preference>("media_access")?.setOnPreferenceClickListener {
             if (!NotiService.isNotificationAccessEnabled(requireContext())) {
                 startActivity(
@@ -37,7 +45,7 @@ class SettingsFragment : PreferenceFragmentCompat() {
                     }
                 )
             } else {
-                Toast.makeText(requireContext(), "Доступ уже включён", Toast.LENGTH_SHORT).show()
+                Toast.makeText(requireContext(), getString(R.string.media_access_already), Toast.LENGTH_SHORT).show()
             }
             true
         }
