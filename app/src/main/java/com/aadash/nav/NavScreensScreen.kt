@@ -26,6 +26,30 @@ class NavScreensScreen(carContext: CarContext, private val navScreen: NavScreen)
             listBuilder.addItem(row)
         }
 
+        // Новая страница приборов — копия текущей, с автоматическим именем; имя меняется в редакторе на телефоне.
+        val add = Row.Builder()
+            .setTitle(carContext.getString(R.string.nav_add_layout))
+            .setOnClickListener {
+                val layout = NavLayoutStore.layout
+                val oldDashCount = NavLayoutStore.dashCount()
+                val wasGraph = NavScreen.currentIndex >= oldDashCount
+                val src = layout.formsForDash(NavScreen.currentIndex) ?: layout.forms
+                val copy = HashMap<String, NavForm>()
+                for ((k, f) in src) copy[k] = NavForm(ArrayList(f.items))
+                val name = carContext.getString(R.string.nav_dash_default_fmt, layout.dashes.size + 2)
+                val updated = layout.copy(
+                    dashes = layout.dashes + NavDash("d" + System.currentTimeMillis(), name, copy)
+                )
+                NavLayoutStore.save(carContext, updated)
+                // Новая раскладка сдвигает графики на +1: если смотрели график, остаёмся на нём,
+                // если раскладку — открываем новую страницу.
+                NavScreen.currentIndex = if (wasGraph) NavScreen.currentIndex + 1 else oldDashCount
+                navScreen.invalidate()
+                screenManager.pop()
+            }
+            .build()
+        listBuilder.addItem(add)
+
         val back = Action.Builder()
             .setTitle(carContext.getString(R.string.nav_back))
             .setOnClickListener { screenManager.pop() }

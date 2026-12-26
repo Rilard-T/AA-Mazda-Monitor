@@ -63,6 +63,8 @@ class NavEditorActivity : AppCompatActivity() {
     private var mainForms: Map<String, NavForm> = emptyMap()
     private var dashIndex = 0
     private var dashBtn: MaterialButton? = null
+    private var dashRenameBtn: MaterialButton? = null
+    private var dashDelBtn: MaterialButton? = null
 
     private lateinit var editor: NavEditorView
     private var info: TextView? = null
@@ -311,7 +313,13 @@ class NavEditorActivity : AppCompatActivity() {
         // Группа «Форма»
         addGroup(getString(R.string.nav_group_form), true) { g ->
             dashBtn = mkBtn(dashLabel()) { manageDashes() }
+            val dashAdd = mkBtn(getString(R.string.nav_add_layout)) { addDash() }
+            dashRenameBtn = mkBtn(getString(R.string.nav_rename)) { renameDash() }
+            dashDelBtn = mkBtn(getString(R.string.nav_delete)) { deleteDash() }
             g.addView(dashBtn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            g.addView(dashAdd, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            g.addView(dashRenameBtn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            g.addView(dashDelBtn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             val wideBtn = mkBtn(getString(R.string.nav_form_wide)) { formKey = NavLayoutStore.WIDE; applyForm() }
             val narrowBtn = mkBtn(getString(R.string.nav_form_narrow)) { formKey = NavLayoutStore.NARROW; applyForm() }
             stateBtn(wideBtn) { formKey == NavLayoutStore.WIDE }
@@ -853,6 +861,14 @@ class NavEditorActivity : AppCompatActivity() {
         updatePreviewSwitch()
         refreshStateButtons()
         dashBtn?.text = dashLabel()
+        updateDashButtons()
+    }
+
+    /** «Переименовать» и «Удалить» относятся только к добавочным страницам. */
+    private fun updateDashButtons() {
+        val extra = dashIndex > 0
+        dashRenameBtn?.visibility = if (extra) View.VISIBLE else View.GONE
+        dashDelBtn?.visibility = if (extra) View.VISIBLE else View.GONE
     }
 
     private fun dashName(index: Int): String =
@@ -880,27 +896,14 @@ class NavEditorActivity : AppCompatActivity() {
         updateInfo()
     }
 
+    /** Список страниц приборов; добавить, переименовать и удалить — отдельными кнопками под ним. */
     private fun manageDashes() {
         val count = 1 + dashes.size
         val items = ArrayList<String>()
         for (i in 0 until count) items.add((if (i == dashIndex) "● " else "") + dashName(i))
-        items.add(getString(R.string.nav_add_layout))
-        val renameIdx = items.size
-        val deleteIdx = items.size + 1
-        if (dashIndex > 0) {
-            items.add(getString(R.string.nav_rename))
-            items.add(getString(R.string.nav_delete))
-        }
         AlertDialog.Builder(this)
             .setTitle(getString(R.string.nav_dash_title))
-            .setItems(items.toTypedArray()) { _, which ->
-                when {
-                    which < count -> loadDash(which)
-                    which == count -> addDash()
-                    which == renameIdx -> renameDash()
-                    which == deleteIdx -> deleteDash()
-                }
-            }
+            .setItems(items.toTypedArray()) { _, which -> loadDash(which) }
             .setNegativeButton(getString(R.string.nav_cancel), null)
             .show()
     }

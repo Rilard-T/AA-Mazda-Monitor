@@ -209,8 +209,8 @@ class NavScreen(carContext: CarContext) : Screen(carContext) {
             .build()
         val strip = ActionStrip.Builder()
         val count = screenCount()
-        // Вариант A: первые 2 экрана кнопками, остальные через «⋯»
-        val buttonCount = if (count <= 3) count else 2
+        // Первые 2 экрана кнопками, остальные (и добавление новой страницы) — через «⋯»
+        val buttonCount = minOf(count, 2)
         for (i in 0 until buttonCount) {
             val idx = i
             val btn = Action.Builder()
@@ -222,16 +222,14 @@ class NavScreen(carContext: CarContext) : Screen(carContext) {
                 .build()
             strip.addAction(btn)
         }
-        if (count > buttonCount) {
-            val more = Action.Builder()
-                .setTitle("⋯")
-                .setOnClickListener {
-                    carContext.getCarService(androidx.car.app.ScreenManager::class.java)
-                        .push(NavScreensScreen(carContext, this@NavScreen))
-                }
-                .build()
-            strip.addAction(more)
-        }
+        val more = Action.Builder()
+            .setTitle("⋯")
+            .setOnClickListener {
+                carContext.getCarService(androidx.car.app.ScreenManager::class.java)
+                    .push(NavScreensScreen(carContext, this@NavScreen))
+            }
+            .build()
+        strip.addAction(more)
         strip.addAction(exit)
         return NavigationTemplate.Builder()
             .setActionStrip(strip.build())
